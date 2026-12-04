@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "Vedic Jyotish",
+    "slug": "vedic-jyotish",
+    "scheme": "vedicjyotish",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": ["android", "web"],
+    "android": {
+      "package": "in.vedicjyotish.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#F7F3EA"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "name": "Vedic Jyotish"
+    }
+  }
+}

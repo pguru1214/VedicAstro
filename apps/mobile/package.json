@@ -1,0 +1,26 @@
+{
+  "name": "@vedic/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "expo/AppEntry",
+  "scripts": {
+    "dev": "node scripts/start-expo.cjs",
+    "start": "node scripts/start-expo.cjs",
+    "android": "node scripts/start-expo.cjs --android",
+    "web": "node scripts/start-expo.cjs --web",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@expo/metro-runtime": "*",
+    "expo": "~58.1.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-web": "^0.21.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  }
+}

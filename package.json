@@ -1,0 +1,16 @@
+{
+  "name": "vedic-astrologer",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["apps/mobile"],
+  "scripts": {
+    "dev": "npm run dev --workspace @vedic/mobile",
+    "start": "npm run start --workspace @vedic/mobile",
+    "android": "npm run android --workspace @vedic/mobile",
+    "web": "npm run web --workspace @vedic/mobile",
+    "api": "apps/api/.venv/Scripts/python.exe -m uvicorn app.main:app --reload --app-dir apps/api --port 8765"
+  },
+  "devDependencies": {
+    "caniuse-lite": "^1.0.30001830"
+  }
+}

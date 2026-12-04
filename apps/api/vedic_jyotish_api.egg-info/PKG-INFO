@@ -1,0 +1,7 @@
+Metadata-Version: 2.4
+Name: vedic-jyotish-api
+Version: 0.1.0
+Summary: Stateless API for the Vedic Jyotish Phase 1 app
+Requires-Python: >=3.11
+Requires-Dist: fastapi[standard]<1.0,>=0.115
+Requires-Dist: pydantic-settings<3.0,>=2.6
