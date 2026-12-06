@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { postJson, type Locale } from "./api";
-import { aiErrorText, aiLeftText, type AiUsage } from "./ai-limit-copy";
+import { aiErrorText, aiLeftText, aiLimitText, usedUp, type AiUsage } from "./ai-limit-copy";
 import { chatCopy } from "./chat-copy";
 
 export type ChatReply = {
@@ -15,11 +15,13 @@ type Message = { role: "user" | "assistant"; text: string; reply?: ChatReply };
 
 const C = { card: "#10153A", line: "#2A3266", ink: "#F4EFE2", body: "#C8CAE3", muted: "#8F94BC", accent: "#E8B04B", green: "#7059E0", soft: "#171D47", amber: "#241D3A" };
 
-export function ChatBubble({ locale, scale, couple, contextKey, payload, planetName, ord, fallbackError }: {
+export function ChatBubble({ locale, scale, couple, contextKey, payload, planetName, ord, fallbackError, usage, onUsage }: {
   locale: Locale; scale: number; couple: boolean; contextKey: string;
   /** Builds the chart part of the request (birth + areas, or groom + bride) when a question is sent. */
   payload: () => Record<string, unknown>;
   planetName: (planet: string) => string; ord: (n: number) => string; fallbackError: string;
+  /** Today's chat allowance (loaded by the app) and a callback with the new count after each answer. */
+  usage?: AiUsage; onUsage?: (usage: AiUsage) => void;
 }) {
   const c = chatCopy(locale);
   const { width, height } = useWindowDimensions();
@@ -29,7 +31,8 @@ export function ChatBubble({ locale, scale, couple, contextKey, payload, planetN
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [left, setLeft] = useState("");
+  const left = aiLeftText(usage, locale);
+  const done = usedUp(usage);
   const [openWhy, setOpenWhy] = useState<Record<number, boolean>>({});
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const fs = (n: number) => Math.round(n * scale);
@@ -39,7 +42,7 @@ export function ChatBubble({ locale, scale, couple, contextKey, payload, planetN
 
   async function ask(question: string) {
     const q = question.trim();
-    if (!q || busy || !consent) return;
+    if (!q || busy || !consent || done) return;
     const history = messages.slice(-6).map((m) => ({ role: m.role, text: m.text.slice(0, 2900) }));
     setMessages((cur) => [...cur, { role: "user", text: q }]);
     setInput("");
@@ -48,7 +51,7 @@ export function ChatBubble({ locale, scale, couple, contextKey, payload, planetN
     try {
       const reply = await postJson<ChatReply>("/ai/chat", { question: q.slice(0, 600), history, locale, consent, ...payload() });
       setMessages((cur) => [...cur, { role: "assistant", text: reply.answer, reply }]);
-      setLeft(aiLeftText(reply.usage, locale));
+      if (reply.usage) onUsage?.(reply.usage);
     } catch (e) {
       setError(aiErrorText(e, locale, "chat", fallbackError));
     } finally {
@@ -104,13 +107,13 @@ export function ChatBubble({ locale, scale, couple, contextKey, payload, planetN
       {!!error && !busy && <Text style={[st.error, { fontSize: fs(13) }]}>{error}</Text>}
     </ScrollView>
     <View style={st.inputRow}>
-      <TextInput value={input} onChangeText={setInput} placeholder={c.placeholder} placeholderTextColor={C.muted} editable={consent && !busy}
+      <TextInput value={input} onChangeText={setInput} placeholder={c.placeholder} placeholderTextColor={C.muted} editable={consent && !busy && !done}
         onSubmitEditing={() => ask(input)} maxLength={600} style={[st.input, { fontSize: fs(15) }]} />
-      <Pressable disabled={!consent || busy || !input.trim()} onPress={() => ask(input)} style={[st.send, (!consent || busy || !input.trim()) && st.dim]}>
+      <Pressable disabled={!consent || busy || done || !input.trim()} onPress={() => ask(input)} style={[st.send, (!consent || busy || done || !input.trim()) && st.dim]}>
         <Text style={[st.sendText, { fontSize: fs(15) }]}>{c.send}</Text>
       </Pressable>
     </View>
-    {!!left && <Text style={[st.foot, { fontSize: fs(12), color: C.accent }]}>{left}</Text>}
+    {!!left && <Text style={[st.foot, { fontSize: fs(12), color: done ? "#FF9F6B" : C.accent }]}>{done ? aiLimitText("chat", locale) : `✦ ${left}`}</Text>}
     <Text style={[st.foot, { fontSize: fs(11) }]}>{c.note}</Text>
   </View>;
 }

@@ -14,7 +14,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from "react-native";
-import { postJson, type Locale } from "./src/api";
+import { getJson, postJson, type Locale } from "./src/api";
 import { API_BASE_URL } from "./src/config";
 import { analysisCopy } from "./src/chart-analysis-copy";
 import { featureCopy } from "./src/feature-copy";
@@ -39,7 +39,7 @@ import { LiveSky } from "./src/LiveSky";
 import { Reveal } from "./src/Reveal";
 import { Spotlight } from "./src/Spotlight";
 import { skyCopy } from "./src/sky-copy";
-import { aiErrorText, aiLeftText, type AiUsage } from "./src/ai-limit-copy";
+import { aiErrorText, aiLeftText, aiLimitText, usedUp, type AiUsage } from "./src/ai-limit-copy";
 import { ashtakaReading, friendshipReading, kpReading, moreCopy, sudarshanaReading } from "./src/more-reading";
 import { printReport, type Block, type ReportDoc, type Section, type Tone } from "./src/report";
 import { reportCopy } from "./src/report-copy";
@@ -530,7 +530,11 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
   const [aiResults, setAiResults] = useState<Record<string, AiReading>>({});
   const [aiBusyKey, setAiBusyKey] = useState<string | null>(null);
   const [aiError, setAiError] = useState("");
-  const [aiLeft, setAiLeft] = useState("");
+  const [aiUsage, setAiUsage] = useState<{ reading?: AiUsage; chat?: AiUsage }>({});
+  // Today's AI allowance, shown before the first use (the server is the one that enforces it).
+  useEffect(() => { getJson<{ reading: AiUsage; chat: AiUsage }>("/ai/usage").then(setAiUsage).catch(() => undefined); }, []);
+  const readingLeft = aiLeftText(aiUsage.reading, locale);
+  const readingDone = usedUp(aiUsage.reading);
   const { width } = useWindowDimensions();
   const wide = width >= 900;
   const indic = locale !== "en";
@@ -664,7 +668,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
         year: kind === "chart" ? null : Number(yearPart), month: kind === "month" ? Number(monthPart) : null,
       });
       setAiResults((current) => ({ ...current, [key]: result }));
-      setAiLeft(aiLeftText(result.usage, locale));
+      if (result.usage) setAiUsage((current) => ({ ...current, reading: result.usage }));
     } catch (error) {
       setAiError(aiErrorText(error, locale, "reading", t.fallback));
     } finally {
@@ -681,7 +685,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
     try {
       const result = await postJson<AiReading>("/ai/match", { groom: birthPayload(groom), bride: birthPayload(bride), locale, consent: aiConsent });
       setAiResults((current) => ({ ...current, [key]: result }));
-      setAiLeft(aiLeftText(result.usage, locale));
+      if (result.usage) setAiUsage((current) => ({ ...current, reading: result.usage }));
     } catch (error) {
       setAiError(aiErrorText(error, locale, "reading", t.fallback));
     } finally {
@@ -826,12 +830,12 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
             <View style={[s.checkbox, aiConsent && s.checkboxOn]}>{aiConsent && <Text style={s.checkboxTick}>✓</Text>}</View>
             <Text style={s.consentText}>{mc.ui.aiConsent}</Text>
           </Pressable>}
-          {!aiResult && <Pressable disabled={!aiConsent || aiLoading} onPress={requestMatchAi} style={[s.submit, (!aiConsent || aiLoading) && s.submitDisabled]}>
+          {!!readingLeft && <View style={[s.aiQuota, readingDone && s.aiQuotaDone]}><Text style={[s.aiQuotaText, readingDone && s.careText]}>{readingDone ? aiLimitText("reading", locale) : `✦ ${readingLeft}`}</Text></View>}
+          {!aiResult && <Pressable disabled={!aiConsent || aiLoading || readingDone} onPress={requestMatchAi} style={[s.submit, (!aiConsent || aiLoading || readingDone) && s.submitDisabled]}>
             {aiLoading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.submitText}>{ui.aiButton} ✦</Text>}
           </Pressable>}
           {aiLoading && <Text style={s.note}>{ui.aiLoading}</Text>}
           {!!aiError && !aiLoading && <View style={s.alert}><Text style={s.alertText}>{aiError}</Text></View>}
-          {!!aiLeft && !aiLoading && <Text style={[s.note, s.goodText]}>{aiLeft}</Text>}
         </Card>
         {aiResult && <>
           {!!aiResult.headline && <View style={s.headline}><Text style={s.headlineText}>{aiResult.headline}</Text></View>}
@@ -892,12 +896,12 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
           <View style={[s.checkbox, aiConsent && s.checkboxOn]}>{aiConsent && <Text style={s.checkboxTick}>✓</Text>}</View>
           <Text style={s.consentText}>{ui.aiConsent}</Text>
         </Pressable>}
-        {!result && <Pressable disabled={!aiConsent || loading} onPress={() => requestAi(kind)} style={[s.submit, (!aiConsent || loading) && s.submitDisabled]}>
+        {!!readingLeft && <View style={[s.aiQuota, readingDone && s.aiQuotaDone]}><Text style={[s.aiQuotaText, readingDone && s.careText]}>{readingDone ? aiLimitText("reading", locale) : `✦ ${readingLeft}`}</Text></View>}
+        {!result && <Pressable disabled={!aiConsent || loading || readingDone} onPress={() => requestAi(kind)} style={[s.submit, (!aiConsent || loading || readingDone) && s.submitDisabled]}>
           {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.submitText}>{ui.aiButton} ✦</Text>}
         </Pressable>}
         {loading && <Text style={s.note}>{ui.aiLoading}</Text>}
         {!!aiError && !loading && <View style={s.alert}><Text style={s.alertText}>{aiError}</Text></View>}
-        {!!aiLeft && !loading && <Text style={[s.note, s.goodText]}>{aiLeft}</Text>}
       </Card>
       {result && <>
         {!!result.headline && <View style={s.headline}><Text style={s.headlineText}>{result.headline}</Text></View>}
@@ -1942,7 +1946,8 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
         </View>
         {aiEnabled && chatContext && <View pointerEvents="box-none" style={[s.chatLayer, !wide && s.chatLayerAboveBar]}>
           <ChatBubble locale={locale} scale={TEXT_SCALES[scaleIndex]} couple={chatContext.couple}
-            contextKey={chatContext.key} payload={chatContext.payload} planetName={names.planet} ord={ex.ord} fallbackError={t.fallback} />
+            contextKey={chatContext.key} payload={chatContext.payload} planetName={names.planet} ord={ex.ord} fallbackError={t.fallback}
+            usage={aiUsage.chat} onUsage={(chat) => setAiUsage((current) => ({ ...current, chat }))} />
         </View>}
       </View>
     </GuideContext.Provider></StyleContext.Provider>
@@ -2037,6 +2042,9 @@ const baseStyles = {
   placeOptionZone: { color: C.muted, fontSize: 12, marginTop: 2 },
   selectedPlace: { color: "#6FD39A", fontSize: 13, marginTop: 6 },
   placeStatus: { color: "#B9BEE0", fontSize: 13, marginTop: 6 },
+  aiQuota: { alignSelf: "flex-start", backgroundColor: "rgba(232,176,75,0.12)", borderColor: "rgba(232,176,75,0.45)", borderWidth: 1, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14, marginTop: 12 },
+  aiQuotaDone: { backgroundColor: "rgba(255,159,107,0.12)", borderColor: "rgba(255,159,107,0.5)", borderRadius: 12 },
+  aiQuotaText: { color: "#F7D58A", fontSize: 14, fontWeight: "700" },
   inputBusy: { paddingRight: 40 },
   inputSpinner: { position: "absolute", right: 12, top: 0, bottom: 0 },
   personBlock: { marginBottom: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: "#222A58" },
