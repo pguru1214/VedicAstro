@@ -1,0 +1,40 @@
+# Render Blueprint: the API (free web service) and the web app (free static site).
+# Secrets are marked sync: false. Render asks for them in its dashboard when the Blueprint is created;
+# they are never stored in this repository.
+services:
+  - type: web
+    name: vedic-jyotish-api
+    runtime: python
+    plan: free
+    rootDir: apps/api
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: APP_ENV
+        value: production
+      - key: WEB_ORIGINS
+        value: '["https://vedic-jyotish-web.onrender.com"]'
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+
+  - type: web
+    name: vedic-jyotish-web
+    runtime: static
+    buildCommand: npm ci && cd apps/mobile && npx expo export --platform web
+    staticPublishPath: apps/mobile/dist
+    envVars:
+      - key: EXPO_PUBLIC_API_URL
+        value: https://vedic-jyotish-api.onrender.com/api/v1
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

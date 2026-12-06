@@ -10,3 +10,6 @@ __pycache__/
 .env.*
 !.env.example
 .DS_Store
+# Local SQLite database (user accounts)
+apps/api/data/
+*.db

@@ -1,4 +1,8 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+API_DIR = Path(__file__).resolve().parents[1]
 
 
 class Settings(BaseSettings):
@@ -9,8 +13,24 @@ class Settings(BaseSettings):
         "http://localhost:19006",
         "http://127.0.0.1:8081",
     ]
+    # Optional AI readings. Keys stay on the server and are never sent to the app.
+    # LLM_PROVIDER is the primary provider ("anthropic" or "gemini"); the other one, if its key is set, is the fallback.
+    llm_provider: str = "anthropic"
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-haiku-5-5"
+    anthropic_translate_model: str = ""  # empty = same as ANTHROPIC_MODEL
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-flash-lite-latest"
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # Google sign-in (web). The client ID is public (it is sent to the browser); no client secret is needed.
+    google_client_id: str = ""
+    session_days: int = 30
+    database_path: str = str(API_DIR / "data" / "app.db")
+    # Production: a hosted Postgres URL (e.g. Neon). Empty = the local SQLite file above.
+    database_url: str = ""
+
+    # apps/api/.env is read wherever the server is started from.
+    model_config = SettingsConfigDict(env_file=(".env", str(API_DIR / ".env")), extra="ignore")
 
 
 settings = Settings()

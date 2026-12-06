@@ -1,27 +1,23 @@
 # Vedic Jyotish — Phase 1 foundation
 
-Android-first Vedic astrology app for English, Telugu, and Tamil, with a responsive browser experience. The API has no accounts or user-history storage. Astrology calculations remain disabled until a calculation engine and its license/conventions are selected.
+Android-first Vedic astrology app for English, Telugu, and Tamil, with a responsive browser experience. The API has no accounts or user-history storage. The birth-chart feature uses PyJHora with sidereal Lahiri conventions; other Phase 1 features are still pending.
 
 ## Requirements
 
 - Node.js LTS and npm
-- Python 3.11 or newer
+- Python 3.11 (PyJHora 5.0.6 pins `pyswisseph` 2.10.3.2, whose prebuilt Windows wheel targets CPython 3.11)
 - Python virtual environment (created below)
 - Expo Go on an Android phone, or Android Studio/emulator for a local native build
 
 ## Start the API
 
-From the repository root:
+The project API environment for this Windows workspace is kept on E: to avoid filling C:. From the repository root:
 
 ```powershell
-cd apps/api
-python -m venv .venv
-cd ../..
-apps\api\.venv\Scripts\python.exe -m pip install -r apps\api\requirements.txt
-apps\api\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --app-dir apps/api --port 8765
+E:\Vedic-Astrologer-cache\api-env311\Scripts\python.exe -m uvicorn app.main:app --reload --app-dir apps/api --host 0.0.0.0 --port 8767
 ```
 
-FastAPI docs are available at `http://localhost:8765/docs`; health is `http://localhost:8765/health`.
+FastAPI docs are available at `http://localhost:8767/docs`; health is `http://localhost:8767/health`.
 
 ## Start the Android app
 
@@ -43,7 +39,7 @@ The same Expo React Native client is configured for Android and web to keep the 
 
 ## Connect a physical Android phone to the API
 
-The default API URL is `http://localhost:8765` for web and `http://10.0.2.2:8765` for the standard Android emulator. For a physical phone, set `EXPO_PUBLIC_API_URL` to the computer's reachable LAN address before starting Expo, for example:
+The default API URL is `http://localhost:8767` for web and `http://10.0.2.2:8767` for the standard Android emulator. For a physical phone, set `EXPO_PUBLIC_API_URL` to the computer's reachable LAN address before starting Expo, for example:
 
 ```powershell
 $env:EXPO_PUBLIC_API_URL = "http://192.168.1.20:8000/api/v1"
@@ -55,8 +51,19 @@ Use your computer's actual LAN IP and ensure the phone and computer can reach ea
 ## Current API behavior
 
 - `GET /health` and `GET /api/v1/capabilities` are available.
-- Birth chart, Panchangam, and name-reading request schemas/endpoints are wired and return a typed `503` until their reviewed calculation/data providers are added.
+- Birth chart accepts a resolved place, date, and local time; it returns Rasi and Navamsa charts, Lagna, Moon rasi, nakshatra/pada, and planetary positions.
+- Place suggestions use PyJHora's bundled local city database. User-entered birth details are handled for the request only.
+- Birth chart also returns divisional charts, Vimshottari dasha, Ashtakavarga, Raja Yoga names, current transits, Sade Sati phase plus dated Sade Sati periods, and the Sudarshana Chakra (houses from Lagna, Moon and Sun).
+- `POST /api/v1/panchangam` returns the five limbs at local sunrise, Rahu Kalam, Yamaganda, Gulika, Abhijit, Durmuhurtam, Brahma Muhurta, Gauri Choghadiya, and sidereal/tropical planet positions.
+- `POST /api/v1/matching/ashtakoota` takes groom and bride birth details and returns the 36-point Ashtakoota, the ten South Indian poruthams, and a Mangal Dosha check for each person.
+- Birth chart also returns Gochara transit classification with Vedha, a KP chart (Krishnamurti ayanamsa, Placidus cusps, sign/star/sub lords), and traditional Navaratna gem associations.
+- Birth chart also returns `explanations` (per-planet dignity, house type, rulership, aspects, combustion, vargottama, strength) and an overview for every divisional chart from D1 to D60.
+- `POST /api/v1/horoscope/period` returns a personal monthly or yearly horoscope: dasha periods, dated transits with Gochara/Vedha and Ashtakavarga, retrograde stations, Sade Sati, Chandrashtama days, and the yearly Varshaphala chart with Muntha.
+- On this machine, `uvicorn --reload` can hang after detecting a change (the old worker never exits). If the API still shows old behaviour, stop it and start it again without `--reload`.
+- `POST /api/v1/ai/reading` (opt-in, needs `consent: true`) writes a chart, monthly or yearly reading with Google Gemini. Only computed positions are sent (no name, birth place or birth time); nothing is logged. Set `GEMINI_API_KEY` in `apps/api/.env` (see `.env.example`). On Gemini's free tier Google may use prompts to improve its products, so use a billed project before real users.
+- The Name tab calculates Chaldean numerology on the device (no API call). The server name-reading endpoint is still disabled.
 - No submitted birth details or names are persisted. Request bodies are not logged by the application.
 - No LLM provider or paid API is configured.
 
 See [the Phase 1 PRD](docs/phase-1-prd.md) and [API architecture](docs/phase-1-api-architecture.md).
+Review the calculation engine's license in [third-party notices](docs/third-party-notices.md) before distributing the application.

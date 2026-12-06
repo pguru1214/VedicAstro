@@ -7,7 +7,7 @@
 
 ## 1. Product summary
 
-Build a free-to-use Vedic astrology app for people in South India. Users can enter birth date, time, and place to receive a calculated birth chart and related explanations. Users without birth details can access a clearly limited name-based experience. Daily Panchangam provides useful local timing information without requiring a birth chart.
+Build a free-to-use Vedic astrology app for people in South India. Users can enter birth date, time, and place to receive a calculated birth chart. Any interpretation must be tied to a reviewed source; until then, show only available chart calculations. Users without birth details can access a clearly limited name-based experience. Daily Panchangam provides useful local timing information without requiring a birth chart.
 
 The app will not require an account and will not retain user history on a server. Calculations must be deterministic and auditable; an LLM may explain calculated results but must never calculate or invent planetary positions, chart placements, or auspicious times.
 
@@ -57,11 +57,12 @@ Many astrology apps assume one language, hide calculation assumptions, require a
 
 - South Indian style Rasi chart and Navamsa chart.
 - Ascendant (Lagna), Rasi, nakshatra and pada, planetary positions, and house placements.
+- Chart-derived values such as positions, Shadbala ratios, and supported yoga/dosha checks. Do not show planet-in-house life effects, overall predictions, or remedies until each statement has an identified, reviewed source and documented interpretation rules. Do not invent prose from generic planet/house keywords.
 - A readable summary and glossary links for technical terms.
 - Visible calculation settings: sidereal zodiac and Lahiri ayanamsa by default; show the resolved place, local time/time zone, and any assumptions used.
 - Share/export a chart image or report through Android's share sheet, only when the user initiates it.
 
-Calculation outputs must come from the deterministic astrology engine. LLM explanations, if enabled, must be grounded in structured engine output and presented as interpretations rather than facts or predictions.
+Calculation outputs must come from the deterministic astrology engine. Explanatory text must come from an approved, cited source with the applicable chart rules documented. An LLM must not create or extend astrology claims from positions alone. The source order and implementation limits are recorded in [Astrology interpretation sources](astrology-sources.md). If no indexed passage directly applies, show an explicit no-sourced-result message.
 
 ### 6.3 Daily Panchangam
 

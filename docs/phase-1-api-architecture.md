@@ -17,7 +17,7 @@ Architecture principles:
 3. **Calculation is deterministic.** A versioned astrology engine produces astronomical/chart values. LLMs do not calculate them.
 4. **Core use is free.** A paid model, paid geocoding API, or third-party LLM is not required for core journeys.
 5. **Minimize personal data.** Keep optional on-device persistence on the client. Send only fields required for the requested operation.
-6. **Localization belongs to the product.** API responses use stable identifiers and numeric values; clients render reviewed English, Telugu, and Tamil labels and explanations.
+6. **Localization belongs to the product.** API responses use stable identifiers and numeric values; clients render reviewed English, Telugu, and Tamil labels. Interpretive text requires reviewed source content and is not generated from chart values alone.
 
 ## 2. System context
 
@@ -30,12 +30,12 @@ flowchart LR
   C --> R[Response DTOs]
   R --> G
   G -. optional, later .-> L[LLM explanation adapter]
-  G -. optional reference lookup .-> P[Place/time-zone resolver]
+  G --> P[Local place/time-zone lookup]
   A -->|local only| LA[Optional saved charts and preferences]
   W -->|local only| LW[Optional saved charts and preferences]
 ```
 
-The exact calculation engine and place resolver are implementation choices. The production service should be able to calculate using coordinates supplied by the client, so the core chart endpoint does not require a third-party geocoding call.
+Phase 1 uses PyJHora for deterministic chart calculations. Place suggestions come from PyJHora's bundled geographic database and are converted to an IANA time zone on the API. Birth chart requests submit selected coordinates and time zone, so calculations do not require third-party geocoding.
 
 ## 3. API deployment shape
 
@@ -59,7 +59,7 @@ Avoid introducing microservices, a queue, or a database for Phase 1. Add server 
 - Dates: ISO 8601 date (`YYYY-MM-DD`); local clock time as `HH:mm` (24-hour).
 - Units: degrees for celestial longitude, decimal degrees for coordinates; document all units in schemas.
 - Localization: accept `locale` as `en`, `te`, or `ta` for explanatory content; stable enum IDs are canonical. Clients own UI translations.
-- Calculation reproducibility: every calculation response includes `engine_version` and `conventions` so results can be reproduced after engine upgrades.
+- Calculation reproducibility: every calculation response includes engine name/version and `conventions` so results can be reproduced after engine upgrades.
 - Errors: use a consistent envelope with stable `code`, localized-or-neutral `message`, and `request_id`. Never echo submitted names or birth fields in errors.
 
 ## 5. Endpoints
@@ -83,17 +83,19 @@ Example:
 ```json
 {
   "api_version": "1",
-  "engine_version": "0.1.0",
+  "engine_version": "PyJHora 5.0.6",
   "locales": ["en", "te", "ta"],
   "default_conventions": {
     "zodiac": "sidereal",
     "ayanamsa": "lahiri",
+    "nodes": "mean",
     "chart_style": "south_indian"
   },
   "features": {
     "birth_chart": true,
     "panchangam": true,
-    "name_reading": true,
+    "matching": true,
+    "name_reading": false,
     "llm_explanations": false
   }
 }
@@ -101,14 +103,21 @@ Example:
 
 ### 5.2 Place resolution (optional adapter)
 
-#### `GET /api/v1/places/search?q={query}&locale={locale}`
+#### `POST /api/v1/places/search`
 
-Returns a small list of matching places with display name, country/region, coordinates, and IANA time zone. Do not retain the query. Apply rate limits and a maximum result count. If a compliant, free source is unavailable, omit this endpoint and let clients use a provider or user-entered place coordinates/time zone.
+Returns a small list of matching places with display name, country/region, coordinates, and IANA time zone from the bundled place database. Do not retain the query. Apply rate limits and a maximum result count.
+
+```json
+{
+  "query": "Chennai"
+}
+```
+
+Response:
 
 ```json
 {
   "results": [{
-    "place_id": "opaque-short-lived-result-id",
     "display_name": "Chennai, Tamil Nadu, India",
     "latitude": 13.0827,
     "longitude": 80.2707,
@@ -116,8 +125,6 @@ Returns a small list of matching places with display name, country/region, coord
   }]
 }
 ```
-
-Place IDs are lookup handles only, not user IDs. They must not be used to track users.
 
 ### 5.3 Birth chart
 
@@ -135,52 +142,61 @@ Example request:
     "time_zone": "Asia/Kolkata",
     "latitude": 13.0827,
     "longitude": 80.2707,
-    "place_label": "Chennai, Tamil Nadu, India"
+    "place_query": "Chennai, Tamil Nadu, India"
   },
   "conventions": {
     "zodiac": "sidereal",
     "ayanamsa": "lahiri",
+    "nodes": "mean",
     "chart_style": "south_indian"
   },
   "locale": "en"
 }
 ```
 
-`place_label` is for display/debug context and must not affect the calculation. Do not include a person's name in this request. Additional conventions such as house system must be explicitly chosen and documented before exposed to clients.
+`place_query` is the selected place label for display. The calculation uses the supplied coordinates and IANA zone, not a geocoding lookup. Do not include a person's name in this request. Mean lunar nodes are disclosed because the app uses Swiss Ephemeris' file-free Moshier mode. Additional conventions such as house system must be explicitly chosen and documented before exposing them to clients.
 
-Example response (illustrative values):
+Example response (illustrative structure):
 
 ```json
 {
-  "engine_version": "0.1.0",
+  "engine": {"name": "PyJHora", "version": "5.0.6", "ephemeris": "Swiss Ephemeris Moshier"},
   "conventions": {
     "zodiac": "sidereal",
     "ayanamsa": "lahiri",
+    "nodes": "mean",
     "chart_style": "south_indian"
   },
-  "resolved_birth": {
-    "utc_instant": "1995-08-15T02:05:00Z",
-    "time_zone": "Asia/Kolkata",
-    "latitude": 13.0827,
-    "longitude": 80.2707
-  },
+  "birth": {"local_date": "1995-08-15", "local_time": "07:35", "place": "Chennai, Tamil Nadu, India", "latitude": 13.08784, "longitude": 80.27847, "time_zone": "Asia/Kolkata", "utc_offset_hours": 5.5},
   "summary": {
-    "ascendant_sign_id": "leo",
-    "moon_sign_id": "cancer",
-    "nakshatra_id": "pushya",
-    "nakshatra_pada": 2
+    "ascendant_sign": 4,
+    "ascendant_longitude": 22.0803,
+    "moon_sign": 11,
+    "moon_longitude": 24.5048,
+    "nakshatra_index": 27,
+    "nakshatra_pada": 3
   },
   "charts": {
-    "rasi": {"format": "sign_to_planets", "houses": []},
-    "navamsa": {"format": "sign_to_planets", "houses": []}
+    "rasi": [{"planet": "ascendant", "sign": 4, "longitude": 22.0803, "house": 1}],
+    "navamsa": [{"planet": "ascendant", "sign": 6, "longitude": 18.7224, "house": 1}]
   },
-  "planets": [],
-  "warnings": [],
-  "request_id": "req_example"
+  "analysis": {
+    "planet_strength": [{"planet": "sun", "ratio": 1.25, "meets_traditional_minimum": true}],
+    "doshas": [],
+    "yogas": [],
+    "strength_method": "shadbala_ratio",
+    "strength_note": "A ratio of 1.0 is the traditional minimum used by this method; it does not mean a planet is good or bad.",
+    "dosha_scope": "Eight named combinations checked by PyJHora; traditions and exceptions vary.",
+    "yoga_scope": "A limited set of four named combinations checked; this is not a complete yoga scan."
+  }
 }
 ```
 
-Actual schemas must define planet IDs, retrograde state, longitude units, house/sign IDs, and chart orientation. Illustrative example values are not a reference calculation.
+The example shortens each chart array; actual responses contain the ascendant and nine grahas. Sign indices are zero-based, nakshatra indices are one-based, longitudes are degrees within a sign, and houses use whole-sign counting from the chart's ascendant. The request ID is returned in the `X-Request-ID` response header. Illustrative values are not a reference calculation.
+
+`analysis.planet_strength` currently includes Sun through Saturn only; this Shadbala implementation does not score Rahu/Ketu. The app localizes calculation labels and displays detected dosha/yoga names without presenting PyJHora's raw dosha prose. The yoga scan is deliberately limited to Gaja Kesari, Chandra Mangala, Adhi, and Amala Yoga. Remedies are not returned by the API until a regional content review approves optional, low-cost guidance.
+
+The API supplies a limited set of English, house-based paraphrases from *Bṛhat Jātaka*, chapter XX, with source citations. Its overall section only groups the cited planet notes; it does not infer an overall good/bad prediction. Sign-specific readings, Rahu/Ketu, localized Telugu/Tamil interpretation prose, and the Sarvārtha Cintāmaṇi fallback are not yet implemented. Unsupported placements must return/display an explicit no-sourced-result message. See [Astrology interpretation sources](astrology-sources.md).
 
 ### 5.4 Daily Panchangam
 
@@ -198,6 +214,16 @@ Response should include:
 - engine version, conventions, and warnings.
 
 Cache only non-identifying computed reference results if the cache key consists exclusively of date, coordinates, time zone, and conventions, and the cache is short-lived. Never cache by user, name, or device identifier.
+
+Implemented additions: `timings` (Rahu Kalam, Yamaganda, Gulika, Abhijit Muhurta, Durmuhurtam, Brahma Muhurta as local clock times), `choghadiya` (8 day + 8 night Gauri Choghadiya periods with their traditional class), and `planet_positions` (sidereal and tropical positions with retrograde flags, calculated now when the date is today, otherwise at local noon).
+
+### 5.4a Kundli matching
+
+#### `POST /api/v1/matching/ashtakoota`
+
+Request: `{ "groom": BirthDetails, "bride": BirthDetails, "locale": "en" }`. The traditional tables assign distinct roles, so the fields are named for those roles. Both people's details are handled in memory only and are never echoed in errors.
+
+Response: each person's Moon sign, nakshatra/pada and Mangal Dosha flag; `ashtakoota.kootas` (Varna, Vashya, Gana, Tara, Yoni, Graha Maitri, Bhakoot, Nadi with score and maximum, total out of 36); `poruthams.results` (ten South Indian poruthams as match/no-match, plus PyJHora's minimum-porutham flag); method notes. No prose verdict is returned.
 
 ### 5.5 Name-only reading
 

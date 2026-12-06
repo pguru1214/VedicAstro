@@ -6,11 +6,15 @@ build-backend = "setuptools.build_meta"
 name = "vedic-jyotish-api"
 version = "0.1.0"
 description = "Stateless API for the Vedic Jyotish Phase 1 app"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.12"
 dependencies = [
   "fastapi>=0.115,<1.0",
   "uvicorn[standard]>=0.30,<1.0",
   "pydantic-settings>=2.6,<3.0",
+  "PyJHora==5.0.6",
+  "anthropic>=2.17,<3.0",
+  "google-auth>=2.40,<3.0",
+  "psycopg[binary]>=3.2,<4.0",
 ]
 
 [tool.ruff]
