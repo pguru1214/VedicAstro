@@ -74,6 +74,8 @@ async def lifespan(_: FastAPI):
             print(f"warm-up skipped ({type(error).__name__})", flush=True)
 
     threading.Thread(target=warm, name="engine-warmup", daemon=True).start()
+    # The place database is opened on its own worker thread (thread-affine SQLite), so warm it there.
+    PLACE_SEARCH_EXECUTOR.submit(lambda: search_places("Hyderabad", 1))
     yield
 
 

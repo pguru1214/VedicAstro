@@ -46,6 +46,10 @@ import { reportCopy } from "./src/report-copy";
 import { LOGIN_COPY } from "./src/login-copy";
 import { karanaName, tithiName, untilThen, weekdayName, yogaName, type LimbEnd } from "./src/panchang-names";
 
+// Wake the free API server as soon as the page opens (even on the sign-in screen): it sleeps when idle and
+// takes up to a minute to start, which otherwise lands on the first place search.
+if (typeof window !== "undefined") fetch(API_BASE_URL.replace(/\/api\/v1$/, "") + "/health").catch(() => undefined);
+
 type Feature = "sky" | "chart" | "panchangam" | "matching" | "horoscope" | "name";
 type PlaceOption = { display_name: string; latitude: number; longitude: number; time_zone: string };
 type ChartPosition = { planet: string; sign: number; longitude: number; house: number };
@@ -246,26 +250,37 @@ function DateField({ kind, value, onChange, label }: { kind: "date" | "time" | "
   </View>;
 }
 
-function PlaceField({ label, hint, value, selected, onChange }: { label: string; hint: string; value: string; selected: PlaceOption | null; onChange: (text: string, selected: PlaceOption | null) => void }) {
+function PlaceField({ label, hint, searching: searchingText, none, value, selected, onChange }: { label: string; hint: string; searching: string; none: string; value: string; selected: PlaceOption | null; onChange: (text: string, selected: PlaceOption | null) => void }) {
   const s = useS();
   const [options, setOptions] = useState<PlaceOption[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [empty, setEmpty] = useState(false);
   useEffect(() => {
     const query = value.trim();
+    setEmpty(false);
     if (query.length < 2 || selected?.display_name === query) {
       setOptions([]);
+      setSearching(false);
       return;
     }
     let active = true;
+    setSearching(true);  // shown at once: the free server may need up to a minute to wake up
     const timer = setTimeout(() => {
       postJson<{ results: PlaceOption[] }>("/places/search", { query })
-        .then((response) => { if (active) setOptions(response.results); })
-        .catch(() => { if (active) setOptions([]); });
+        .then((response) => { if (active) { setOptions(response.results); setEmpty(response.results.length === 0); } })
+        .catch(() => { if (active) setOptions([]); })
+        .finally(() => { if (active) setSearching(false); });
     }, 350);
     return () => { active = false; clearTimeout(timer); };
   }, [value, selected]);
   return <View style={s.field}>
     <Text style={s.label}>{label}</Text>
-    <TextInput value={value} onChangeText={(text) => onChange(text, null)} placeholder={hint} placeholderTextColor="#6F749C" style={s.input} />
+    <View>
+      <TextInput value={value} onChangeText={(text) => onChange(text, null)} placeholder={hint} placeholderTextColor="#6F749C" style={[s.input, searching && s.inputBusy]} />
+      {searching && <ActivityIndicator size="small" color="#E8B04B" style={s.inputSpinner} />}
+    </View>
+    {searching && <Text style={s.placeStatus}>{searchingText}</Text>}
+    {empty && !searching && !selected && <Text style={[s.placeStatus, s.careText]}>{none}</Text>}
     {options.length > 0 && <View style={s.placeOptions}>{options.map((option) => <Pressable key={`${option.display_name}-${option.time_zone}`} onPress={() => { onChange(option.display_name, option); setOptions([]); }} style={s.placeOption}>
       <Text style={s.placeOptionName}>{option.display_name}</Text>
       <Text style={s.placeOptionZone}>{option.time_zone}</Text>
@@ -274,7 +289,7 @@ function PlaceField({ label, hint, value, selected, onChange }: { label: string;
   </View>;
 }
 
-function BirthFields({ heading, value, onChange, labels }: { heading?: string; value: BirthInput; onChange: (next: BirthInput) => void; labels: { date: string; time: string; place: string; placeHint: string } }) {
+function BirthFields({ heading, value, onChange, labels }: { heading?: string; value: BirthInput; onChange: (next: BirthInput) => void; labels: { date: string; time: string; place: string; placeHint: string; placeSearching: string; placeNone: string } }) {
   const s = useS();
   return <View style={heading ? s.personBlock : undefined}>
     {heading && <Text style={s.personHeading}>{heading}</Text>}
@@ -282,7 +297,7 @@ function BirthFields({ heading, value, onChange, labels }: { heading?: string; v
       <View style={s.fieldHalf}><DateField kind="date" label={labels.date} value={value.date} onChange={(date) => onChange({ ...value, date })} /></View>
       <View style={s.fieldHalf}><DateField kind="time" label={labels.time} value={value.time} onChange={(time) => onChange({ ...value, time })} /></View>
     </View>
-    <PlaceField label={labels.place} hint={labels.placeHint} value={value.place} selected={value.selected} onChange={(place, selected) => onChange({ ...value, place, selected })} />
+    <PlaceField label={labels.place} hint={labels.placeHint} searching={labels.placeSearching} none={labels.placeNone} value={value.place} selected={value.selected} onChange={(place, selected) => onChange({ ...value, place, selected })} />
   </View>;
 }
 
@@ -344,6 +359,8 @@ const copy = {
     time: "Birth time",
     place: "Birth place",
     placeHint: "City, region, country",
+    placeSearching: "Searching places…",
+    placeNone: "No matching place. Try the nearest town or city.",
     chartAction: "Prepare my chart",
     dateAction: "View Panchangam",
     nameField: "Your name",
@@ -378,6 +395,8 @@ const copy = {
     time: "పుట్టిన సమయం",
     place: "పుట్టిన ప్రదేశం",
     placeHint: "నగరం, ప్రాంతం, దేశం",
+    placeSearching: "స్థలాలను వెతుకుతున్నాం…",
+    placeNone: "సరిపడే స్థలం దొరకలేదు. దగ్గరలోని పట్టణం లేదా నగరం పేరు ఇవ్వండి.",
     chartAction: "నా కుండలి చూడండి",
     dateAction: "పంచాంగం చూడండి",
     nameField: "మీ పేరు",
@@ -412,6 +431,8 @@ const copy = {
     time: "பிறந்த நேரம்",
     place: "பிறந்த இடம்",
     placeHint: "நகரம், பகுதி, நாடு",
+    placeSearching: "இடங்களைத் தேடுகிறோம்…",
+    placeNone: "பொருந்தும் இடம் இல்லை. அருகிலுள்ள ஊர் அல்லது நகரத்தை முயற்சிக்கவும்.",
     chartAction: "என் ஜாதகத்தைப் பார்க்கவும்",
     dateAction: "பஞ்சாங்கத்தைப் பார்க்கவும்",
     nameField: "உங்கள் பெயர்",
@@ -534,7 +555,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
     horoscope: { title: ex.labels.horoscope, sub: ex.labels.horoscopeSub, action: ex.labels.horoscopeAction },
     name: { title: t.name, sub: fc.nameSubNew, action: fc.nameAction },
   })[item];
-  const birthLabels = { date: t.date, time: t.time, place: t.place, placeHint: t.placeHint };
+  const birthLabels = { date: t.date, time: t.time, place: t.place, placeHint: t.placeHint, placeSearching: t.placeSearching, placeNone: t.placeNone };
   const note = (text: string | undefined, key?: string) => showNotes && text ? <Text key={key} style={s.note}>{text}</Text> : null;
   const today = localDateISO();
   const [panchDate, setPanchDate] = useState(localDateISO());
@@ -568,6 +589,8 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
   }
 
   const birthComplete = (input: BirthInput) => Boolean(input.date.trim() && input.time.trim());
+  const formPeople = feature === "matching" ? [groom, bride] : feature === "chart" || feature === "horoscope" ? [myBirth] : [];
+  const placesReady = formPeople.every((person) => person.selected) && (feature !== "panchangam" || !!panchPlace.selected);
 
   async function submit() {
     const people = feature === "matching" ? [groom, bride] : feature === "chart" || feature === "horoscope" ? [myBirth] : [];
@@ -1824,7 +1847,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
                 <BirthFields heading={fc.bride} value={bride} onChange={(next) => { setBride(next); setMatchingResult(null); }} labels={birthLabels} />
               </>}
               {feature === "panchangam" && <>
-                <PlaceField label={t.place.replace(/birth /i, "")} hint={t.placeHint} value={panchPlace.text} selected={panchPlace.selected} onChange={(text, selected) => { setPanchPlace({ text, selected }); setPanchangamResult(null); }} />
+                <PlaceField label={t.place.replace(/birth /i, "")} hint={t.placeHint} searching={t.placeSearching} none={t.placeNone} value={panchPlace.text} selected={panchPlace.selected} onChange={(text, selected) => { setPanchPlace({ text, selected }); setPanchangamResult(null); }} />
                 <DateField kind="date" label={lc.ui.pickDate} value={panchDate} onChange={(value) => { setPanchDate(value); setPanchangamResult(null); }} />
                 <Pressable onPress={() => { setPanchDate(today); setPanchangamResult(null); }}><Text style={s.link}>◷ {lc.ui.today}</Text></Pressable>
               </>}
@@ -1833,9 +1856,10 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
                 <DateField kind="date" label={fc.numerologyDate} value={nameBirthDate} onChange={(value) => { setNameBirthDate(value); setNumerologyResult(null); }} />
                 <Text style={s.hint}>{t.note}</Text>
               </>}
-              <Pressable onPress={submit} disabled={busy} style={[s.submit, busy && s.submitDisabled]}>
+              <Pressable onPress={submit} disabled={busy || !placesReady} style={[s.submit, (busy || !placesReady) && s.submitDisabled]}>
                 {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.submitText}>{featureText(feature).action} →</Text>}
               </Pressable>
+              {!placesReady && !busy && <Text style={[s.hint, { textAlign: "center" }]}>{rl.selectPlace}</Text>}
               <Text style={s.privacy}>🔒 {ui.privacyShort}</Text>
             </View>}
 
@@ -2012,6 +2036,9 @@ const baseStyles = {
   placeOptionName: { color: "#F4EFE2", fontSize: 15, fontWeight: "600" },
   placeOptionZone: { color: C.muted, fontSize: 12, marginTop: 2 },
   selectedPlace: { color: "#6FD39A", fontSize: 13, marginTop: 6 },
+  placeStatus: { color: "#B9BEE0", fontSize: 13, marginTop: 6 },
+  inputBusy: { paddingRight: 40 },
+  inputSpinner: { position: "absolute", right: 12, top: 0, bottom: 0 },
   personBlock: { marginBottom: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: "#222A58" },
   personHeading: { color: C.accent, fontSize: 15, fontWeight: "800", marginBottom: 10 },
   hint: { color: "#E6CC97", backgroundColor: "#1A1A40", padding: 12, borderRadius: 10, fontSize: 14, lineHeight: 21, marginBottom: 14 },
