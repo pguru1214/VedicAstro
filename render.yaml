@@ -17,7 +17,7 @@ services:
       - key: APP_ENV
         value: production
       - key: WEB_ORIGINS
-        value: '["https://vedic-jyotish-web.onrender.com"]'
+        value: '["https://vedic-jyotish-web-bfid.onrender.com"]'
       - key: ANTHROPIC_API_KEY
         sync: false
       - key: GEMINI_API_KEY
@@ -34,7 +34,7 @@ services:
     staticPublishPath: apps/mobile/dist
     envVars:
       - key: EXPO_PUBLIC_API_URL
-        value: https://vedic-jyotish-api.onrender.com/api/v1
+        value: https://vedic-jyotish-api-bfid.onrender.com/api/v1
     routes:
       - type: rewrite
         source: /*
