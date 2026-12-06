@@ -39,6 +39,7 @@ import { LiveSky } from "./src/LiveSky";
 import { Reveal } from "./src/Reveal";
 import { Spotlight } from "./src/Spotlight";
 import { skyCopy } from "./src/sky-copy";
+import { aiErrorText, aiLeftText, type AiUsage } from "./src/ai-limit-copy";
 import { ashtakaReading, friendshipReading, kpReading, moreCopy, sudarshanaReading } from "./src/more-reading";
 import { printReport, type Block, type ReportDoc, type Section, type Tone } from "./src/report";
 import { reportCopy } from "./src/report-copy";
@@ -114,7 +115,7 @@ const doshaLabels: Record<Locale, { mangal: string; kaalSarp: string; detected: 
 };
 
 
-type AiReading = { kind: string; locale: string; headline: string; sections: { title: string; body: string }[]; planets?: { planet: string; effects: string; benefits: string; care: string }[]; areas?: { area: string; text: string }[]; charts?: { chart: string; text: string }[]; model: string };
+type AiReading = { kind: string; locale: string; headline: string; sections: { title: string; body: string }[]; planets?: { planet: string; effects: string; benefits: string; care: string }[]; areas?: { area: string; text: string }[]; charts?: { chart: string; text: string }[]; model: string; usage?: AiUsage };
 type ChartTab = "summary" | "life" | "year" | "planets" | "charts" | "dasha" | "more" | "ai";
 type HoroTab = "overview" | "dates" | "year" | "ai";
 type MatchTab = "verdict" | "points" | "poruthams" | "doshas" | "life" | "people" | "ai";
@@ -508,6 +509,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
   const [aiResults, setAiResults] = useState<Record<string, AiReading>>({});
   const [aiBusyKey, setAiBusyKey] = useState<string | null>(null);
   const [aiError, setAiError] = useState("");
+  const [aiLeft, setAiLeft] = useState("");
   const { width } = useWindowDimensions();
   const wide = width >= 900;
   const indic = locale !== "en";
@@ -639,8 +641,9 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
         year: kind === "chart" ? null : Number(yearPart), month: kind === "month" ? Number(monthPart) : null,
       });
       setAiResults((current) => ({ ...current, [key]: result }));
+      setAiLeft(aiLeftText(result.usage, locale));
     } catch (error) {
-      setAiError(error instanceof Error ? error.message : t.fallback);
+      setAiError(aiErrorText(error, locale, "reading", t.fallback));
     } finally {
       setAiBusyKey(null);
     }
@@ -655,8 +658,9 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
     try {
       const result = await postJson<AiReading>("/ai/match", { groom: birthPayload(groom), bride: birthPayload(bride), locale, consent: aiConsent });
       setAiResults((current) => ({ ...current, [key]: result }));
+      setAiLeft(aiLeftText(result.usage, locale));
     } catch (error) {
-      setAiError(error instanceof Error ? error.message : t.fallback);
+      setAiError(aiErrorText(error, locale, "reading", t.fallback));
     } finally {
       setAiBusyKey(null);
     }
@@ -804,6 +808,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
           </Pressable>}
           {aiLoading && <Text style={s.note}>{ui.aiLoading}</Text>}
           {!!aiError && !aiLoading && <View style={s.alert}><Text style={s.alertText}>{aiError}</Text></View>}
+          {!!aiLeft && !aiLoading && <Text style={[s.note, s.goodText]}>{aiLeft}</Text>}
         </Card>
         {aiResult && <>
           {!!aiResult.headline && <View style={s.headline}><Text style={s.headlineText}>{aiResult.headline}</Text></View>}
@@ -869,6 +874,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
         </Pressable>}
         {loading && <Text style={s.note}>{ui.aiLoading}</Text>}
         {!!aiError && !loading && <View style={s.alert}><Text style={s.alertText}>{aiError}</Text></View>}
+        {!!aiLeft && !loading && <Text style={[s.note, s.goodText]}>{aiLeft}</Text>}
       </Card>
       {result && <>
         {!!result.headline && <View style={s.headline}><Text style={s.headlineText}>{result.headline}</Text></View>}

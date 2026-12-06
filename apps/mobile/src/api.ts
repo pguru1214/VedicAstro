@@ -1,3 +1,4 @@
+import { authHeader } from "./auth";
 import { API_BASE_URL } from "./config";
 
 export type Locale = "en" | "te" | "ta";
@@ -12,7 +13,8 @@ export async function postJson<T>(path: string, body: unknown): Promise<T> {
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      // The session token lets the server count the daily AI allowance; other endpoints ignore it.
+      headers: { "Content-Type": "application/json", ...authHeader() },
       body: JSON.stringify(body),
     });
   } catch {
@@ -23,7 +25,9 @@ export async function postJson<T>(path: string, body: unknown): Promise<T> {
   if (!response.ok) {
     const detail = payload.detail;
     const message = typeof detail === "string" ? detail : detail?.message;
-    throw new Error(message ?? `Request failed (${response.status}).`);
+    const failure = new Error(message ?? `Request failed (${response.status}).`) as Error & { code?: string };
+    if (typeof detail === "object" && detail?.code) failure.code = detail.code;
+    throw failure;
   }
   return payload;
 }

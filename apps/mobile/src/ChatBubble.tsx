@@ -3,11 +3,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { postJson, type Locale } from "./api";
+import { aiErrorText, aiLeftText, type AiUsage } from "./ai-limit-copy";
 import { chatCopy } from "./chat-copy";
 
 export type ChatReply = {
   answer: string; tone: "good" | "mixed" | "care" | "not_in_chart" | "declined";
   basis: { planet: string; house: number; point: string }[]; caution: string; follow_ups: string[];
+  usage?: AiUsage;
 };
 type Message = { role: "user" | "assistant"; text: string; reply?: ChatReply };
 
@@ -27,6 +29,7 @@ export function ChatBubble({ locale, scale, couple, contextKey, payload, planetN
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [left, setLeft] = useState("");
   const [openWhy, setOpenWhy] = useState<Record<number, boolean>>({});
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const fs = (n: number) => Math.round(n * scale);
@@ -45,8 +48,9 @@ export function ChatBubble({ locale, scale, couple, contextKey, payload, planetN
     try {
       const reply = await postJson<ChatReply>("/ai/chat", { question: q.slice(0, 600), history, locale, consent, ...payload() });
       setMessages((cur) => [...cur, { role: "assistant", text: reply.answer, reply }]);
+      setLeft(aiLeftText(reply.usage, locale));
     } catch (e) {
-      setError(e instanceof Error ? e.message : fallbackError);
+      setError(aiErrorText(e, locale, "chat", fallbackError));
     } finally {
       setBusy(false);
     }
@@ -106,6 +110,7 @@ export function ChatBubble({ locale, scale, couple, contextKey, payload, planetN
         <Text style={[st.sendText, { fontSize: fs(15) }]}>{c.send}</Text>
       </Pressable>
     </View>
+    {!!left && <Text style={[st.foot, { fontSize: fs(12), color: C.accent }]}>{left}</Text>}
     <Text style={[st.foot, { fontSize: fs(11) }]}>{c.note}</Text>
   </View>;
 }

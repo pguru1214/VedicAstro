@@ -53,6 +53,7 @@ from app.schemas import (
     PanchangamRequest,
     PlaceSearchRequest,
 )
+from app.quota import Grant, is_unlimited, limit_for, refund, reserve, usage
 from app.settings import settings
 
 PLACE_SEARCH_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="place-search")
@@ -259,6 +260,32 @@ def _ai_error(request: Request, status: int, code: str, message: str) -> JSONRes
     )
 
 
+async def _ai_gate(request: Request, kind: str) -> Grant | JSONResponse:
+    """Sign-in and the daily AI allowance (3 readings and 3 chat questions a day; exempt accounts are unlimited)."""
+    if not auth_enabled():
+        return Grant(None, kind, "", 0, None)  # local development without Google sign-in
+    user = await run_in_threadpool(user_for_token, _token(request))
+    if user is None:
+        return _ai_error(request, 401, "NOT_SIGNED_IN", "Please sign in to use AI readings and chat.")
+    if is_unlimited(user["email"]):
+        return Grant(user["id"], kind, "", 0, None)
+    grant = await run_in_threadpool(reserve, user["id"], kind)
+    if grant is None:
+        what = "AI chat questions" if kind == "chat" else "AI readings"
+        return _ai_error(request, 429, "AI_DAILY_LIMIT",
+                         f"You have used today's {limit_for(kind)} free {what}. Please come back tomorrow.")
+    return grant
+
+
+@app.get("/api/v1/ai/usage", tags=["AI reading"])
+async def ai_usage(request: Request):
+    """How many AI readings and chat questions the signed-in user has left today."""
+    user = await run_in_threadpool(user_for_token, _token(request))
+    if user is None:
+        return _ai_error(request, 401, "NOT_SIGNED_IN", "Please sign in again.")
+    return await run_in_threadpool(usage, user["id"], user["email"])
+
+
 def _ai_reading_job(payload: AiReadingRequest) -> dict:
     birth = _birth_kwargs(payload.birth)
     if payload.kind == "chart":
@@ -277,8 +304,14 @@ async def ai_reading(payload: AiReadingRequest, request: Request):
         return _ai_error(request, 400, "AI_CONSENT_REQUIRED", "Please agree to the AI reading note first.")
     if not ai_available():
         return _ai_error(request, 503, "AI_NOT_CONFIGURED", "AI readings are not set up on this server.")
+    gate = await _ai_gate(request, "reading")
+    if isinstance(gate, JSONResponse):
+        return gate
+    done = False
     try:
-        return await run_in_threadpool(_ai_reading_job, payload)
+        result = await run_in_threadpool(_ai_reading_job, payload)
+        done = True
+        return {**result, "usage": gate.info()}
     except AiRateLimited:
         return _ai_error(request, 429, "AI_RATE_LIMITED", "The AI service has reached its limit for now. Please try again later.")
     except (AiFailed, AiNotConfigured):
@@ -287,6 +320,9 @@ async def ai_reading(payload: AiReadingRequest, request: Request):
         return feature_unavailable(request, "CALCULATION_ENGINE_NOT_CONFIGURED", "The astrology engine is not configured.")
     except Exception:
         return _ai_error(request, 422, "AI_READING_FAILED", "We could not prepare this reading. Check the birth details and try again.")
+    finally:
+        if not done:
+            await run_in_threadpool(refund, gate)
 
 
 def _ai_match_job(payload: AiMatchRequest) -> dict:
@@ -303,8 +339,14 @@ async def ai_match(payload: AiMatchRequest, request: Request):
         return _ai_error(request, 400, "AI_CONSENT_REQUIRED", "Please agree to the AI reading note first.")
     if not ai_available():
         return _ai_error(request, 503, "AI_NOT_CONFIGURED", "AI readings are not set up on this server.")
+    gate = await _ai_gate(request, "reading")
+    if isinstance(gate, JSONResponse):
+        return gate
+    done = False
     try:
-        return await run_in_threadpool(_ai_match_job, payload)
+        result = await run_in_threadpool(_ai_match_job, payload)
+        done = True
+        return {**result, "usage": gate.info()}
     except AiRateLimited:
         return _ai_error(request, 429, "AI_RATE_LIMITED", "The AI service has reached its limit for now. Please try again later.")
     except (AiFailed, AiNotConfigured):
@@ -313,6 +355,9 @@ async def ai_match(payload: AiMatchRequest, request: Request):
         return feature_unavailable(request, "CALCULATION_ENGINE_NOT_CONFIGURED", "The astrology engine is not configured.")
     except Exception:
         return _ai_error(request, 422, "AI_READING_FAILED", "We could not prepare this reading. Check the birth details and try again.")
+    finally:
+        if not done:
+            await run_in_threadpool(refund, gate)
 
 
 def _ai_chat_job(payload: AiChatRequest) -> dict:
@@ -335,8 +380,14 @@ async def ai_chat(payload: AiChatRequest, request: Request):
         return _ai_error(request, 400, "AI_CONSENT_REQUIRED", "Please agree to the AI note first.")
     if not ai_available():
         return _ai_error(request, 503, "AI_NOT_CONFIGURED", "AI chat is not set up on this server.")
+    gate = await _ai_gate(request, "chat")
+    if isinstance(gate, JSONResponse):
+        return gate
+    done = False
     try:
-        return await run_in_threadpool(_ai_chat_job, payload)
+        result = await run_in_threadpool(_ai_chat_job, payload)
+        done = True
+        return {**result, "usage": gate.info()}
     except AiRateLimited:
         return _ai_error(request, 429, "AI_RATE_LIMITED", "The AI service has reached its limit for now. Please try again later.")
     except (AiFailed, AiNotConfigured):
@@ -345,6 +396,9 @@ async def ai_chat(payload: AiChatRequest, request: Request):
         return feature_unavailable(request, "CALCULATION_ENGINE_NOT_CONFIGURED", "The astrology engine is not configured.")
     except Exception:
         return _ai_error(request, 422, "AI_READING_FAILED", "We could not answer this. Please try again.")
+    finally:
+        if not done:
+            await run_in_threadpool(refund, gate)
 
 
 @app.get("/api/v1/sky", tags=["Astrology"])

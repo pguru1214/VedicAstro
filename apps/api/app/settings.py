@@ -24,6 +24,10 @@ class Settings(BaseSettings):
 
     # Google sign-in (web). The client ID is public (it is sent to the browser); no client secret is needed.
     google_client_id: str = ""
+    # Daily AI allowance per signed-in user (India time). Emails listed in AI_UNLIMITED_EMAILS (a JSON list) are exempt.
+    ai_daily_reading_limit: int = 3
+    ai_daily_chat_limit: int = 3
+    ai_unlimited_emails: list[str] = []
     session_days: int = 30
     database_path: str = str(API_DIR / "data" / "app.db")
     # Production: a hosted Postgres URL (e.g. Neon). Empty = the local SQLite file above.
