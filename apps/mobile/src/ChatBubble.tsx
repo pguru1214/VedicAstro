@@ -5,6 +5,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, T
 import { postJson, type Locale } from "./api";
 import { aiErrorText, aiLeftText, aiLimitText, usedUp, type AiUsage } from "./ai-limit-copy";
 import { chatCopy } from "./chat-copy";
+import { premiumCopy } from "./premium-copy";
 
 export type ChatReply = {
   answer: string; tone: "good" | "mixed" | "care" | "not_in_chart" | "declined";
@@ -15,13 +16,15 @@ type Message = { role: "user" | "assistant"; text: string; reply?: ChatReply };
 
 const C = { card: "#10153A", line: "#2A3266", ink: "#F4EFE2", body: "#C8CAE3", muted: "#8F94BC", accent: "#E8B04B", green: "#7059E0", soft: "#171D47", amber: "#241D3A" };
 
-export function ChatBubble({ locale, scale, couple, contextKey, payload, planetName, ord, fallbackError, usage, onUsage }: {
+export function ChatBubble({ locale, scale, couple, contextKey, payload, planetName, ord, fallbackError, usage, onUsage, onUpgrade }: {
   locale: Locale; scale: number; couple: boolean; contextKey: string;
   /** Builds the chart part of the request (birth + areas, or groom + bride) when a question is sent. */
   payload: () => Record<string, unknown>;
   planetName: (planet: string) => string; ord: (n: number) => string; fallbackError: string;
   /** Today's chat allowance (loaded by the app) and a callback with the new count after each answer. */
   usage?: AiUsage; onUsage?: (usage: AiUsage) => void;
+  /** Opens the Premium screen (shown once the free questions are used up, when payments are open). */
+  onUpgrade?: () => void;
 }) {
   const c = chatCopy(locale);
   const { width, height } = useWindowDimensions();
@@ -116,6 +119,7 @@ export function ChatBubble({ locale, scale, couple, contextKey, payload, planetN
       </Pressable>
     </View>
     {!!left && <Text style={[st.foot, { fontSize: fs(12), color: done ? "#FF9F6B" : C.accent }]}>{done ? aiLimitText("chat", locale) : `✦ ${left}`}</Text>}
+    {done && onUpgrade && <Pressable accessibilityRole="button" onPress={onUpgrade}><Text style={[st.foot, { fontSize: fs(13), color: C.accent, fontWeight: "800" }]}>★ {premiumCopy(locale).upgradeLink}</Text></Pressable>}
     <Text style={[st.foot, { fontSize: fs(11) }]}>{c.note}</Text>
   </View>;
 }
@@ -136,7 +140,7 @@ const st = StyleSheet.create({
   checkbox: { width: 20, height: 20, borderRadius: 4, borderWidth: 2, borderColor: C.accent, marginTop: 2 },
   consentText: { flex: 1, color: C.body, lineHeight: 19 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { backgroundColor: C.soft, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: C.line },
+  chip: { maxWidth: "100%", flexShrink: 1, backgroundColor: C.soft, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: C.line },
   chipText: { color: C.ink },
   dim: { opacity: 0.45 },
   userMsg: { alignSelf: "flex-end", maxWidth: "85%", backgroundColor: C.green, borderRadius: 14, borderBottomRightRadius: 4, paddingHorizontal: 12, paddingVertical: 8 },

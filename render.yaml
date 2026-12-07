@@ -28,6 +28,13 @@ services:
         sync: false
       - key: AI_UNLIMITED_EMAILS
         sync: false
+      # Payments (Razorpay). Set in the Render dashboard / API, never in the repo.
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
 
   - type: web
     name: vedic-jyotish-web

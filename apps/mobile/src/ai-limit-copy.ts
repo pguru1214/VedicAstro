@@ -1,7 +1,7 @@
-// Daily AI allowance texts (the server counts: 3 AI readings and 3 chat questions per day, India time).
+// Daily AI allowance texts (the server counts per plan, per day, India time; bought questions are added to "left").
 import type { Locale } from "./api";
 
-export type AiUsage = { kind: "reading" | "chat"; used: number; limit: number | null; left: number | null };
+export type AiUsage = { kind: "reading" | "chat"; used: number; limit: number | null; left: number | null; credits?: number; premium?: boolean };
 
 const COPY = {
   en: {
@@ -11,6 +11,8 @@ const COPY = {
     leftReading: (left: number, limit: number) => `${left} of ${limit} free AI readings left today`,
     leftChat: (left: number, limit: number) => `${left} of ${limit} free questions left today`,
     unlimited: "Unlimited AI access on this account",
+    leftBought: (n: number) => `${n} bought questions left`,
+    leftPremium: (left: number, limit: number) => `Premium: ${left} of ${limit} left today`,
   },
   te: {
     reading: "ఈ రోజు ఉచిత AI విశ్లేషణలు అయిపోయాయి. దయచేసి రేపు మళ్ళీ రండి.",
@@ -19,6 +21,8 @@ const COPY = {
     leftReading: (left: number, limit: number) => `ఈ రోజు ${limit} లో ${left} ఉచిత AI విశ్లేషణలు మిగిలి ఉన్నాయి`,
     leftChat: (left: number, limit: number) => `ఈ రోజు ${limit} లో ${left} ఉచిత ప్రశ్నలు మిగిలి ఉన్నాయి`,
     unlimited: "ఈ ఖాతాకు AI అపరిమితంగా అందుబాటులో ఉంది",
+    leftBought: (n: number) => `కొన్న ప్రశ్నలు ${n} మిగిలి ఉన్నాయి`,
+    leftPremium: (left: number, limit: number) => `ప్రీమియం: ఈ రోజు ${limit} లో ${left} మిగిలి ఉన్నాయి`,
   },
   ta: {
     reading: "இன்றைய இலவச AI பலன்கள் முடிந்துவிட்டன. நாளை மீண்டும் வாருங்கள்.",
@@ -27,6 +31,8 @@ const COPY = {
     leftReading: (left: number, limit: number) => `இன்று ${limit} இல் ${left} இலவச AI பலன்கள் மீதம்`,
     leftChat: (left: number, limit: number) => `இன்று ${limit} இல் ${left} இலவச கேள்விகள் மீதம்`,
     unlimited: "இந்தக் கணக்கிற்கு AI வரம்பு இல்லை",
+    leftBought: (n: number) => `வாங்கிய கேள்விகள் ${n} மீதம்`,
+    leftPremium: (left: number, limit: number) => `பிரீமியம்: இன்று ${limit} இல் ${left} மீதம்`,
   },
 };
 
@@ -51,5 +57,9 @@ export function aiLeftText(usage: AiUsage | null | undefined, locale: Locale): s
   if (!usage) return "";
   const c = COPY[locale];
   if (usage.limit == null || usage.left == null) return c.unlimited;
-  return usage.kind === "chat" ? c.leftChat(usage.left, usage.limit) : c.leftReading(usage.left, usage.limit);
+  const credits = usage.credits ?? 0;
+  const daily = usage.left - credits;
+  if (credits > 0 && daily <= 0) return c.leftBought(credits);
+  if (usage.premium) return c.leftPremium(daily, usage.limit);
+  return usage.kind === "chat" ? c.leftChat(daily, usage.limit) : c.leftReading(daily, usage.limit);
 }

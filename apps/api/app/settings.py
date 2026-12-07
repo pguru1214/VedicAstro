@@ -25,8 +25,16 @@ class Settings(BaseSettings):
     # Google sign-in (web). The client ID is public (it is sent to the browser); no client secret is needed.
     google_client_id: str = ""
     # Daily AI allowance per signed-in user (India time). Emails listed in AI_UNLIMITED_EMAILS (a JSON list) are exempt.
-    ai_daily_reading_limit: int = 3
+    # Free plan; until payments are set up (Razorpay keys) free users keep at least 3 readings a day.
+    ai_daily_reading_limit: int = 1
     ai_daily_chat_limit: int = 3
+    # Premium: generous, but still capped so one account cannot run up the AI bill.
+    premium_daily_reading_limit: int = 10
+    premium_daily_chat_limit: int = 30
+    # Payments (Razorpay). Keys live only in apps/api/.env and the host's environment, never in the app or the repo.
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_webhook_secret: str = ""
     ai_unlimited_emails: list[str] = []
     session_days: int = 30
     database_path: str = str(API_DIR / "data" / "app.db")

@@ -15,6 +15,9 @@ import {
   type ViewStyle,
 } from "react-native";
 import { getJson, postJson, type Locale } from "./src/api";
+import { isLocked, type Plan } from "./src/billing";
+import { PremiumLock, PremiumScreen } from "./src/PremiumScreen";
+import { premiumCopy } from "./src/premium-copy";
 import { API_BASE_URL } from "./src/config";
 import { analysisCopy } from "./src/chart-analysis-copy";
 import { featureCopy } from "./src/feature-copy";
@@ -219,7 +222,7 @@ function SouthIndianChart({ title, positions, locale, from }: { title: string; p
         return <View key={`${sign}-${index}`} style={[s.chartCell, sign < 0 && s.chartCenter, isFirst && s.chartLagnaCell]}>
           {sign >= 0 ? <>
             <View style={s.chartCellHead}>
-              <Text style={[s.chartSign, { flexShrink: 1 }]}>{signNames[locale][sign]}</Text>
+              <Text style={[s.chartSign, { flexShrink: 1, minWidth: 0 }]}>{signNames[locale][sign]}</Text>
               {firstSign !== undefined && <Text style={[s.chartHouseNo, isFirst && s.chartHouseNoLagna]}>{((sign - firstSign + 12) % 12) + 1}</Text>}
             </View>
             {from && isFirst && <Text style={s.chartLagnaTag}>{from.tag}</Text>}
@@ -531,9 +534,15 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
   const [aiResults, setAiResults] = useState<Record<string, AiReading>>({});
   const [aiBusyKey, setAiBusyKey] = useState<string | null>(null);
   const [aiError, setAiError] = useState("");
-  const [aiUsage, setAiUsage] = useState<{ reading?: AiUsage; chat?: AiUsage }>({});
-  // Today's AI allowance, shown before the first use (the server is the one that enforces it).
-  useEffect(() => { getJson<{ reading: AiUsage; chat: AiUsage }>("/ai/usage").then(setAiUsage).catch(() => undefined); }, []);
+  const [aiUsage, setAiUsage] = useState<{ reading?: AiUsage; chat?: AiUsage; plan?: Plan }>({});
+  // Today's AI allowance and the plan, shown before the first use (the server is the one that enforces both).
+  const refreshUsage = () => getJson<{ reading: AiUsage; chat: AiUsage; plan: Plan }>("/ai/usage").then(setAiUsage).catch(() => undefined);
+  useEffect(() => { refreshUsage(); }, []);
+  const plan = aiUsage.plan;
+  const locked = isLocked(plan); // free plan once payments are open
+  const billingOpen = Boolean(plan?.billing);
+  const [premiumOpen, setPremiumOpen] = useState(false);
+  const openPremium = () => setPremiumOpen(true);
   const readingLeft = aiLeftText(aiUsage.reading, locale);
   const readingDone = usedUp(aiUsage.reading);
   const { width } = useWindowDimensions();
@@ -674,6 +683,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
       });
       setAiResults((current) => ({ ...current, [key]: result }));
       if (result.usage) setAiUsage((current) => ({ ...current, reading: result.usage }));
+      refreshUsage();
     } catch (error) {
       setAiError(aiErrorText(error, locale, "reading", t.fallback));
     } finally {
@@ -691,6 +701,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
       const result = await postJson<AiReading>("/ai/match", { groom: birthPayload(groom), bride: birthPayload(bride), locale, consent: aiConsent });
       setAiResults((current) => ({ ...current, [key]: result }));
       if (result.usage) setAiUsage((current) => ({ ...current, reading: result.usage }));
+      refreshUsage();
     } catch (error) {
       setAiError(aiErrorText(error, locale, "reading", t.fallback));
     } finally {
@@ -836,7 +847,9 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
             <Text style={s.consentText}>{mc.ui.aiConsent}</Text>
           </Pressable>}
           {!!readingLeft && <View style={[s.aiQuota, readingDone && s.aiQuotaDone]}><Text style={[s.aiQuotaText, readingDone && s.careText]}>{readingDone ? aiLimitText("reading", locale) : `✦ ${readingLeft}`}</Text></View>}
-          {!aiResult && <Pressable disabled={!aiConsent || aiLoading || readingDone} onPress={requestMatchAi} style={[s.submit, (!aiConsent || aiLoading || readingDone) && s.submitDisabled]}>
+          {readingDone && billingOpen && !plan?.premium && <Pressable onPress={openPremium} accessibilityRole="button"><Text style={s.upgradeLink}>★ {premiumCopy(locale).upgradeLink}</Text></Pressable>}
+          {!aiResult && billingOpen && !plan?.match_report && <PremiumLock locale={locale} text={premiumCopy(locale).matchLockText} onOpen={openPremium} />}
+          {!aiResult && !(billingOpen && !plan?.match_report) && <Pressable disabled={!aiConsent || aiLoading || readingDone} onPress={requestMatchAi} style={[s.submit, (!aiConsent || aiLoading || readingDone) && s.submitDisabled]}>
             {aiLoading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.submitText}>{ui.aiButton} ✦</Text>}
           </Pressable>}
           {aiLoading && <Text style={s.note}>{ui.aiLoading}</Text>}
@@ -902,6 +915,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
           <Text style={s.consentText}>{ui.aiConsent}</Text>
         </Pressable>}
         {!!readingLeft && <View style={[s.aiQuota, readingDone && s.aiQuotaDone]}><Text style={[s.aiQuotaText, readingDone && s.careText]}>{readingDone ? aiLimitText("reading", locale) : `✦ ${readingLeft}`}</Text></View>}
+          {readingDone && billingOpen && !plan?.premium && <Pressable onPress={openPremium} accessibilityRole="button"><Text style={s.upgradeLink}>★ {premiumCopy(locale).upgradeLink}</Text></Pressable>}
         {!result && <Pressable disabled={!aiConsent || loading || readingDone} onPress={() => requestAi(kind)} style={[s.submit, (!aiConsent || loading || readingDone) && s.submitDisabled]}>
           {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.submitText}>{ui.aiButton} ✦</Text>}
         </Pressable>}
@@ -986,7 +1000,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
     return <View>
       <Tabs items={tabs} value={chartTab} onChange={(key) => {
         setChartTab(key);
-        if (key === "year" && !(horoResult?.period === "year") && !yearBusy) { const next = Number(today.slice(0, 4)) + 1; setYearStart(next - 1); loadYear(next); }
+        if (key === "year" && !locked && !(horoResult?.period === "year") && !yearBusy) { const next = Number(today.slice(0, 4)) + 1; setYearStart(next - 1); loadYear(next); }
       }} />
       <Text style={s.tabIntro}>{chartTab === "life" ? lc.ui.intro : chartTab === "year" ? lc.ui.yearIntro : chartTab === "dasha" ? lc.ui.dashaIntro : g.tabs[chartTab]}</Text>
 
@@ -1049,7 +1063,8 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
         </View>
       </View>}
 
-      {chartTab === "year" && <View>
+      {chartTab === "year" && locked && <PremiumLock locale={locale} onOpen={openPremium} />}
+      {chartTab === "year" && !locked && <View>
         {(() => {
           const thisYear = Number(today.slice(0, 4));
           const birthYear = Number(myBirth.date.slice(0, 4)) || 1900;
@@ -1094,7 +1109,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
           </Card>;
         })()}
         {gemCard}
-        {lifeAreas.map((area) => <View key={`life-${area.key}`} style={s.card}>
+        {(locked ? lifeAreas.slice(0, 3) : lifeAreas).map((area) => <View key={`life-${area.key}`} style={s.card}>
           <View style={s.planetHead}>
             <Text style={[s.cardTitle, s.planetTitle]}>{area.title}</Text>
             {area.key !== "profession" && <View style={[s.badge, s[`badge_${area.verdict}` as `badge_${Verdict}`]]}><Text style={s.badgeText}>{area.verdictLabel}</Text></View>}
@@ -1147,6 +1162,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
             return ai ? <View style={s.aiPlanetBox}><Text style={s.smallHeading}>{ui.aiPlanetHead}</Text><Text style={s.aiBody}>{ai.text}</Text></View> : null;
           })()}
         </View>)}
+        {locked && lifeAreas.length > 3 && <PremiumLock locale={locale} text={premiumCopy(locale).lifeMore(lifeAreas.length - 3)} onOpen={openPremium} />}
         {!aiChart?.areas?.length && aiEnabled && <Pressable onPress={() => setChartTab("ai")} style={s.cta}><Text style={s.ctaText}>✦ {ui.aiPlanetCta} →</Text></Pressable>}
         <View style={s.alert}><Text style={s.alertText}>{lc.ui.disclaimer}</Text></View>
       </View>}
@@ -1199,6 +1215,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
         {(() => {
           const varga = f.varga_charts.find((v) => v.factor === vargaFactor) ?? f.varga_charts[0];
           if (!varga) return null;
+          if (locked && varga.factor !== 1 && varga.factor !== 9) return <PremiumLock locale={locale} onOpen={openPremium} />;
           const vg = g.varga[varga.factor];
           return <View>
             {(() => {
@@ -1281,7 +1298,8 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
         </Card>
       </View>}
 
-      {chartTab === "more" && f && (() => {
+      {chartTab === "more" && f && locked && <PremiumLock locale={locale} onOpen={openPremium} />}
+      {chartTab === "more" && f && !locked && (() => {
         // Each card: what it is, what it says for this chart (plain words), then the full table.
         const mc = moreCopy(locale);
         const fn = { planet: names.planet, sign: names.sign, ord: ex.ord, topic: (h: number) => lc.houseTopic[h - 1] };
@@ -1724,11 +1742,15 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
         <Text style={[s.dockLabel, feature === key && s.dockLabelActive]}>{label}</Text>
       </Pressable>)}
       <View style={s.dockDivider} />
-      <View style={[s.dockItem, s.dockItemSoon]} accessibilityState={{ disabled: true }}>
+      {billingOpen ? <Pressable onPress={openPremium} accessibilityRole="button" style={(state) => [s.dockItem, hovered(state) && s.dockItemHover]}>
+        <View style={[s.dockIcon, s.dockIconPremium]}><Text style={[s.dockIconText, s.dockIconTextActive]}>★</Text></View>
+        <Text style={[s.dockLabel, { flex: 1 }]}>{sc.dock.premium}</Text>
+        {plan?.premium && <Text style={[s.soonPill, { flexShrink: 0 }]} numberOfLines={1}>✔</Text>}
+      </Pressable> : <View style={[s.dockItem, s.dockItemSoon]} accessibilityState={{ disabled: true }}>
         <View style={[s.dockIcon, s.dockIconPremium]}><Text style={[s.dockIconText, s.dockIconTextActive]}>★</Text></View>
         <Text style={[s.dockLabel, { flex: 1 }]}>{sc.dock.premium}</Text>
         <Text style={[s.soonPill, { flexShrink: 0 }]} numberOfLines={1}>{sc.dock.soon}</Text>
-      </View>
+      </View>}
     </View>;
   }
 
@@ -1763,9 +1785,11 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
           <Spotlight tone="teal" label={sc.cards.nameTitle} onPress={() => chooseFeature("name")}>
             {tile("name", "#", sc.cards.nameTitle, sc.cards.nameText, () => null)}
           </Spotlight>
-          <Spotlight grow={2} tone="gold" disabled label={sc.cards.premiumTitle}>
+          {billingOpen ? <Spotlight grow={2} tone="gold" label={premiumCopy(locale).title} onPress={openPremium}>
+            {tile("premium", "★", premiumCopy(locale).title, premiumCopy(locale).sub, () => null)}
+          </Spotlight> : <Spotlight grow={2} tone="gold" disabled label={sc.cards.premiumTitle}>
             {tile("premium", "★", sc.cards.premiumTitle, sc.cards.premiumText, undefined, <Text style={s.soonPill}>{sc.dock.soon}</Text>)}
-          </Spotlight>
+          </Spotlight>}
         </View>
       </Reveal>
     </View>;
@@ -1813,7 +1837,12 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
                 <View style={s.brandMark}><Text style={s.brandGlyph}>ॐ</Text></View>
                 <Text style={s.brand}>Jyotish</Text>
               </View>
-              {account(locale, true)}
+              <View style={s.phoneTopRight}>
+                {billingOpen && <Pressable onPress={openPremium} accessibilityRole="button" accessibilityLabel={sc.dock.premium} style={s.premiumChip}>
+                  <Text style={s.premiumChipText}>★{plan?.premium ? " ✔" : ""}</Text>
+                </Pressable>}
+                {account(locale, true)}
+              </View>
             </View>}
             <View style={[s.topControls, !wide && s.topControlsPhone]}>
               <View style={s.segment}>
@@ -1835,14 +1864,15 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
 
           <View style={s.main}>
             {feature === "sky" ? null : !showForm ? <View style={s.summaryBar}>
-              <View style={{ flex: 1 }}>
+              <View style={s.summaryInfo}>
                 <Text style={s.summaryLabel}>{ui.yourDetails}</Text>
                 <Text style={s.summaryText}>{summaryLine}</Text>
               </View>
               {Platform.OS === "web" && ((feature === "chart" && chartResult) || (feature === "matching" && matchingResult)) && <Pressable
                 accessibilityRole="button"
-                onPress={() => printReport(feature === "chart" ? chartReportDoc(chartResult!) : matchReportDoc(matchingResult!))}
-                style={[s.editButton, s.downloadButton]}><Text style={s.downloadButtonText}>⬇ {reportCopy(locale).download}</Text></Pressable>}
+                accessibilityHint={locked ? premiumCopy(locale).pdfLock : undefined}
+                onPress={() => locked ? openPremium() : printReport(feature === "chart" ? chartReportDoc(chartResult!) : matchReportDoc(matchingResult!))}
+                style={[s.editButton, s.downloadButton]}><Text style={s.downloadButtonText}>{locked ? "★" : "⬇"} {reportCopy(locale).download}</Text></Pressable>}
               <Pressable onPress={() => setFormOpen(true)} style={s.editButton}><Text style={s.editButtonText}>✎ {ui.edit}</Text></Pressable>
             </View> : <View style={s.formCard}>
               <Text style={s.formTitle}>{featureText(feature).title}</Text>
@@ -1964,8 +1994,11 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
         {aiEnabled && chatContext && <View pointerEvents="box-none" style={[s.chatLayer, !wide && s.chatLayerAboveBar]}>
           <ChatBubble locale={locale} scale={TEXT_SCALES[scaleIndex]} couple={chatContext.couple}
             contextKey={chatContext.key} payload={chatContext.payload} planetName={names.planet} ord={ex.ord} fallbackError={t.fallback}
-            usage={aiUsage.chat} onUsage={(chat) => setAiUsage((current) => ({ ...current, chat }))} />
+            usage={aiUsage.chat} onUsage={(chat) => setAiUsage((current) => ({ ...current, chat }))}
+            onUpgrade={billingOpen && !plan?.premium ? openPremium : undefined} />
         </View>}
+        <PremiumScreen locale={locale} visible={premiumOpen} plan={plan} onClose={() => setPremiumOpen(false)}
+          onPlan={(next) => { setAiUsage((current) => ({ ...current, plan: { ...current.plan, ...next } })); refreshUsage(); }} />
       </View>
     </GuideContext.Provider></StyleContext.Provider>
   );
@@ -2031,6 +2064,10 @@ const baseStyles = {
   segment: { flexDirection: "row", backgroundColor: "#1A2050", borderRadius: 22, padding: 3 },
   segmentInline: { flexDirection: "row", alignSelf: "flex-start", backgroundColor: "#1A2050", borderRadius: 22, padding: 3, marginBottom: 14 },
   segmentItem: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 19, justifyContent: "center" },
+  phoneTopRight: { flexDirection: "row", alignItems: "center", gap: 8 },
+  premiumChip: { height: 34, minWidth: 34, paddingHorizontal: 10, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(232,176,75,0.14)", borderWidth: 1, borderColor: "rgba(232,176,75,0.5)" },
+  premiumChipText: { color: "#E8B04B", fontSize: 15, fontWeight: "800" },
+  upgradeLink: { color: "#E8B04B", fontSize: 14, fontWeight: "800", marginBottom: 10 },
   phoneTopRow: { width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   topControlsPhone: { width: "100%", justifyContent: "space-between", flexWrap: "nowrap" },
   segmentItemLarge: { paddingHorizontal: 20, paddingVertical: 9, borderRadius: 19 },
@@ -2076,7 +2113,8 @@ const baseStyles = {
   secondaryButton: { minHeight: 46, borderWidth: 1, borderColor: C.green, alignItems: "center", justifyContent: "center", borderRadius: 12, marginTop: 4, marginBottom: 8 },
   secondaryButtonText: { color: "#B3A6FF", fontWeight: "700", fontSize: 15 },
   privacy: { color: C.muted, fontSize: 13, lineHeight: 19, marginTop: 12 },
-  summaryBar: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingVertical: 12, paddingHorizontal: 16, marginBottom: 12 },
+  summaryInfo: { flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0 },
+  summaryBar: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingVertical: 12, paddingHorizontal: 16, marginBottom: 12 },
   summaryLabel: { color: C.accent, fontSize: 12, fontWeight: "800" },
   summaryText: { color: C.ink, fontSize: 15, fontWeight: "600", marginTop: 2 },
   editButton: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10, backgroundColor: C.soft },
@@ -2131,8 +2169,8 @@ const baseStyles = {
   chartCenter: { backgroundColor: "#090D2A" },
   chartSign: { color: "#9CA1C8", fontSize: 11, fontWeight: "600" },
   chartHouseNote: { color: C.muted, fontSize: 11, marginTop: 4 },
-  chartCellHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 4 },
-  chartHouseNo: { color: "#B3A6FF", fontSize: 11, fontWeight: "800", minWidth: 18, textAlign: "center", borderRadius: 9, backgroundColor: "#1E2560", paddingHorizontal: 4, overflow: "hidden" },
+  chartCellHead: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: 4 },
+  chartHouseNo: { color: "#B3A6FF", fontSize: 11, fontWeight: "800", minWidth: 18, flexShrink: 0, textAlign: "center", borderRadius: 9, backgroundColor: "#1E2560", paddingHorizontal: 4, overflow: "hidden" },
   chartHouseNoLagna: { color: "#1A1240", backgroundColor: C.accent },
   chartPlanets: { color: "#F5C76A", fontSize: 13, lineHeight: 18, fontWeight: "800" },
   chartCenterOverlay: { position: "absolute", left: "25%", top: "25%", width: "50%", height: "50%", alignItems: "center", justifyContent: "center" },

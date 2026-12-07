@@ -40,6 +40,7 @@ from app.auth import (
     user_for_token,
 )
 from app.horoscope import calculate_period_horoscope
+from pydantic import BaseModel, Field
 from app.schemas import (
     AiChatRequest,
     AiMatchRequest,
@@ -53,7 +54,9 @@ from app.schemas import (
     PanchangamRequest,
     PlaceSearchRequest,
 )
-from app.quota import Grant, is_unlimited, limit_for, refund, reserve, usage
+from app.billing import (BillingError, BillingNotConfigured, billing_enabled, create_order, entitlements,
+                         handle_webhook, public_products, verify_checkout)
+from app.quota import Grant, NeedsPremium, is_unlimited, refund, reserve, usage
 from app.settings import settings
 
 PLACE_SEARCH_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="place-search")
@@ -263,7 +266,8 @@ def _ai_error(request: Request, status: int, code: str, message: str) -> JSONRes
 
 
 async def _ai_gate(request: Request, kind: str) -> Grant | JSONResponse:
-    """Sign-in and the daily AI allowance (3 readings and 3 chat questions a day; exempt accounts are unlimited)."""
+    """Sign-in and the daily AI allowance for the user's plan (exempt accounts are unlimited).
+    kind: 'reading', 'chat' or 'match' (the AI couple report)."""
     if not auth_enabled():
         return Grant(None, kind, "", 0, None)  # local development without Google sign-in
     user = await run_in_threadpool(user_for_token, _token(request))
@@ -271,11 +275,14 @@ async def _ai_gate(request: Request, kind: str) -> Grant | JSONResponse:
         return _ai_error(request, 401, "NOT_SIGNED_IN", "Please sign in to use AI readings and chat.")
     if is_unlimited(user["email"]):
         return Grant(user["id"], kind, "", 0, None)
-    grant = await run_in_threadpool(reserve, user["id"], kind)
+    try:
+        grant = await run_in_threadpool(reserve, user["id"], kind)
+    except NeedsPremium:
+        return _ai_error(request, 402, "PREMIUM_REQUIRED", "The AI couple report is part of Premium, or can be bought on its own.")
     if grant is None:
         what = "AI chat questions" if kind == "chat" else "AI readings"
-        return _ai_error(request, 429, "AI_DAILY_LIMIT",
-                         f"You have used today's {limit_for(kind)} free {what}. Please come back tomorrow.")
+        more = " Premium gives you more every day." if billing_enabled() else ""
+        return _ai_error(request, 429, "AI_DAILY_LIMIT", f"You have used today's {what}. Please come back tomorrow.{more}")
     return grant
 
 
@@ -341,7 +348,7 @@ async def ai_match(payload: AiMatchRequest, request: Request):
         return _ai_error(request, 400, "AI_CONSENT_REQUIRED", "Please agree to the AI reading note first.")
     if not ai_available():
         return _ai_error(request, 503, "AI_NOT_CONFIGURED", "AI readings are not set up on this server.")
-    gate = await _ai_gate(request, "reading")
+    gate = await _ai_gate(request, "match")
     if isinstance(gate, JSONResponse):
         return gate
     done = False
@@ -519,3 +526,65 @@ async def auth_delete_account(request: Request):
     if not await run_in_threadpool(delete_account, _token(request)):
         return _ai_error(request, 401, "NOT_SIGNED_IN", "Please sign in again.")
     return {"ok": True}
+
+
+# ---------- payments ----------
+class OrderRequest(BaseModel):
+    product: str = Field(max_length=40)
+
+
+class VerifyRequest(BaseModel):
+    order_id: str = Field(max_length=64)
+    payment_id: str = Field(max_length=64)
+    signature: str = Field(max_length=200)
+
+
+@app.get("/api/v1/billing/config", tags=["Payments"])
+async def billing_config():
+    """Whether payments are on, the public Razorpay key and the prices (in paise). Prices are set on the server."""
+    return {"enabled": billing_enabled(), "key_id": settings.razorpay_key_id or None, "currency": "INR",
+            "products": public_products()}
+
+
+@app.get("/api/v1/billing/me", tags=["Payments"])
+async def billing_me(request: Request):
+    user = await run_in_threadpool(user_for_token, _token(request))
+    if user is None:
+        return _ai_error(request, 401, "NOT_SIGNED_IN", "Please sign in again.")
+    return await run_in_threadpool(entitlements, user["id"])
+
+
+@app.post("/api/v1/billing/order", tags=["Payments"])
+async def billing_order(payload: OrderRequest, request: Request):
+    user = await run_in_threadpool(user_for_token, _token(request))
+    if user is None:
+        return _ai_error(request, 401, "NOT_SIGNED_IN", "Please sign in to buy.")
+    try:
+        order = await run_in_threadpool(create_order, user["id"], payload.product)
+    except BillingNotConfigured:
+        return _ai_error(request, 503, "BILLING_NOT_CONFIGURED", "Payments are not open yet.")
+    except BillingError:
+        return _ai_error(request, 502, "BILLING_FAILED", "We could not start the payment. Please try again.")
+    return {**order, "name": user.get("name") or "", "email": user.get("email") or ""}
+
+
+@app.post("/api/v1/billing/verify", tags=["Payments"])
+async def billing_verify(payload: VerifyRequest, request: Request):
+    """Razorpay Checkout's signed result. The signature and the paid amount are checked before anything unlocks."""
+    user = await run_in_threadpool(user_for_token, _token(request))
+    if user is None:
+        return _ai_error(request, 401, "NOT_SIGNED_IN", "Please sign in again.")
+    try:
+        return await run_in_threadpool(verify_checkout, user["id"], payload.order_id, payload.payment_id, payload.signature)
+    except BillingNotConfigured:
+        return _ai_error(request, 503, "BILLING_NOT_CONFIGURED", "Payments are not open yet.")
+    except BillingError:
+        return _ai_error(request, 400, "PAYMENT_NOT_VERIFIED",
+                         "We could not confirm this payment. If money was taken, it will unlock shortly or be refunded.")
+
+
+@app.post("/api/v1/billing/webhook", tags=["Payments"], include_in_schema=False)
+async def billing_webhook(request: Request):
+    raw = await request.body()
+    ok = await run_in_threadpool(handle_webhook, raw, request.headers.get("x-razorpay-signature", ""))
+    return JSONResponse(status_code=200 if ok else 400, content={"ok": ok})

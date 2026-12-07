@@ -44,6 +44,23 @@ CREATE TABLE IF NOT EXISTS ai_usage (
     count    INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, day, kind)
 );
+CREATE TABLE IF NOT EXISTS entitlements (
+    user_id        INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    premium_until  TEXT,
+    chat_credits   INTEGER NOT NULL DEFAULT 0,
+    match_credits  INTEGER NOT NULL DEFAULT 0,
+    updated_at     TEXT    NOT NULL
+);
+CREATE TABLE IF NOT EXISTS payments (
+    order_id    TEXT    PRIMARY KEY,
+    user_id     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    product     TEXT    NOT NULL,
+    amount      INTEGER NOT NULL,
+    status      TEXT    NOT NULL,
+    payment_id  TEXT,
+    created_at  TEXT    NOT NULL,
+    paid_at     TEXT
+);
 """
 
 
@@ -77,6 +94,23 @@ CREATE TABLE IF NOT EXISTS ai_usage (
     kind     TEXT    NOT NULL,
     count    INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, day, kind)
+);
+CREATE TABLE IF NOT EXISTS entitlements (
+    user_id        BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    premium_until  TEXT,
+    chat_credits   INTEGER NOT NULL DEFAULT 0,
+    match_credits  INTEGER NOT NULL DEFAULT 0,
+    updated_at     TEXT    NOT NULL
+);
+CREATE TABLE IF NOT EXISTS payments (
+    order_id    TEXT    PRIMARY KEY,
+    user_id     BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    product     TEXT    NOT NULL,
+    amount      INTEGER NOT NULL,
+    status      TEXT    NOT NULL,
+    payment_id  TEXT,
+    created_at  TEXT    NOT NULL,
+    paid_at     TEXT
 );
 """
 
