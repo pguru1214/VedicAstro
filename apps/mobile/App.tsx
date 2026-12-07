@@ -1,4 +1,4 @@
-import React, { createContext, createElement, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, createElement, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Linking,
@@ -16,7 +16,7 @@ import {
 } from "react-native";
 import { getJson, postJson, type Locale } from "./src/api";
 import { isLocked, type Plan } from "./src/billing";
-import { PremiumLock, PremiumScreen } from "./src/PremiumScreen";
+import { PremiumLock, PremiumPage } from "./src/PremiumScreen";
 import { premiumCopy } from "./src/premium-copy";
 import { API_BASE_URL } from "./src/config";
 import { analysisCopy } from "./src/chart-analysis-copy";
@@ -541,8 +541,28 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
   const plan = aiUsage.plan;
   const locked = isLocked(plan); // free plan once payments are open
   const billingOpen = Boolean(plan?.billing);
-  const [premiumOpen, setPremiumOpen] = useState(false);
-  const openPremium = () => setPremiumOpen(true);
+  // Premium is its own page (/premium on the web, so Back and shared links work).
+  const onPremiumPath = () => Platform.OS === "web" && typeof window !== "undefined" && window.location.pathname === "/premium";
+  const [premiumOpen, setPremiumOpen] = useState(onPremiumPath);
+  const scrollRef = useRef<{ scrollTo: (options: { y: number; animated: boolean }) => void } | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const sync = () => setPremiumOpen(onPremiumPath());
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+  const openPremium = () => {
+    if (Platform.OS === "web" && !onPremiumPath()) window.history.pushState({ premium: true }, "", "/premium");
+    setPremiumOpen(true);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  };
+  const closePremium = () => {
+    if (Platform.OS === "web" && onPremiumPath()) {
+      if (window.history.state?.premium) window.history.back();
+      else window.history.replaceState(null, "", "/");
+    }
+    setPremiumOpen(false);
+  };
   const readingLeft = aiLeftText(aiUsage.reading, locale);
   const readingDone = usedUp(aiUsage.reading);
   const { width } = useWindowDimensions();
@@ -600,6 +620,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
   }
 
   function chooseFeature(item: Feature) {
+    if (premiumOpen) closePremium();
     setFeature(item);
     setMessage("");
     const hasResult = item === "chart" ? chartResult : item === "horoscope" ? horoResult : item === "matching" ? matchingResult : null;
@@ -1827,10 +1848,10 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
         <StatusBar barStyle="light-content" />
         <View style={[s.shell, wide && s.shellWide]}>
         {wide && renderDock(true)}
-        <ScrollView style={s.scroller} contentContainerStyle={[s.page, wide && s.pageWide, !wide && s.pageWithBar]}>
+        <ScrollView ref={scrollRef as never} style={s.scroller} contentContainerStyle={[s.page, wide && s.pageWide, !wide && s.pageWithBar]}>
           <View style={[s.topbar, { zIndex: 20 }]}>
             {wide ? <View>
-              <Text style={s.topTitle}>{DOCK.find(([key]) => key === feature)?.[2]}</Text>
+              <Text style={s.topTitle}>{premiumOpen ? sc.dock.premium : DOCK.find(([key]) => key === feature)?.[2]}</Text>
               <Text style={s.brandSub}>{t.methodText}</Text>
             </View> : <View style={s.phoneTopRow}>
               <View style={s.brandRow}>
@@ -1862,7 +1883,11 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
           </View>
 
 
-          <View style={s.main}>
+          {premiumOpen && <View style={s.main}>
+            <PremiumPage locale={locale} plan={plan} onBack={closePremium}
+              onPlan={(next) => { setAiUsage((current) => ({ ...current, plan: { ...current.plan, ...next } })); refreshUsage(); }} />
+          </View>}
+          <View style={[s.main, premiumOpen && { display: "none" }]}>
             {feature === "sky" ? null : !showForm ? <View style={s.summaryBar}>
               <View style={s.summaryInfo}>
                 <Text style={s.summaryLabel}>{ui.yourDetails}</Text>
@@ -1991,14 +2016,12 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
         </ScrollView>
         {!wide && renderDock(false)}
         </View>
-        {aiEnabled && chatContext && <View pointerEvents="box-none" style={[s.chatLayer, !wide && s.chatLayerAboveBar]}>
+        {aiEnabled && chatContext && !premiumOpen && <View pointerEvents="box-none" style={[s.chatLayer, !wide && s.chatLayerAboveBar]}>
           <ChatBubble locale={locale} scale={TEXT_SCALES[scaleIndex]} couple={chatContext.couple}
             contextKey={chatContext.key} payload={chatContext.payload} planetName={names.planet} ord={ex.ord} fallbackError={t.fallback}
             usage={aiUsage.chat} onUsage={(chat) => setAiUsage((current) => ({ ...current, chat }))}
             onUpgrade={billingOpen && !plan?.premium ? openPremium : undefined} />
         </View>}
-        <PremiumScreen locale={locale} visible={premiumOpen} plan={plan} onClose={() => setPremiumOpen(false)}
-          onPlan={(next) => { setAiUsage((current) => ({ ...current, plan: { ...current.plan, ...next } })); refreshUsage(); }} />
       </View>
     </GuideContext.Provider></StyleContext.Provider>
   );

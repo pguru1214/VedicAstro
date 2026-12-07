@@ -107,7 +107,11 @@ def _razorpay(method: str, path: str, body: dict | None = None) -> dict:
         with urllib.request.urlopen(request, timeout=20) as response:
             return json.loads(response.read().decode())
     except urllib.error.HTTPError as error:
-        print(f"Razorpay returned HTTP {error.code} for {method} {path.split('/')[1]}", flush=True)  # no payment details logged
+        try:  # Razorpay's own reason (e.g. "Authentication failed"); no payment details are logged
+            reason = json.loads(error.read().decode()).get("error", {}).get("description", "")
+        except Exception:
+            reason = ""
+        print(f"Razorpay returned HTTP {error.code} for {method} {path.split('/')[1]}: {reason}", flush=True)
         raise BillingError() from None
     except (urllib.error.URLError, TimeoutError):
         raise BillingError() from None

@@ -1,6 +1,6 @@
-// The Premium screen (plans and one-time purchases) and the small "part of Premium" lock card.
+// The Premium page (plans and one-time purchases) and the small "part of Premium" lock card.
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import type { Locale } from "./api";
 import { buy, getBillingConfig, rupees, type BillingConfig, type Plan, type ProductId } from "./billing";
 import { premiumCopy } from "./premium-copy";
@@ -10,8 +10,8 @@ const C = { bg: "#0B0F2E", card: "#10153A", line: "#2A3266", ink: "#F4EFE2", bod
 const dateText = (iso: string, locale: Locale) =>
   new Date(iso).toLocaleDateString(locale === "en" ? "en-IN" : locale === "te" ? "te-IN" : "ta-IN", { day: "numeric", month: "long", year: "numeric" });
 
-export function PremiumScreen({ locale, visible, plan, onClose, onPlan }: {
-  locale: Locale; visible: boolean; plan?: Plan | null; onClose: () => void;
+export function PremiumPage({ locale, plan, onBack, onPlan }: {
+  locale: Locale; plan?: Plan | null; onBack: () => void;
   /** Called with the new plan after a purchase, so the app can unlock at once. */
   onPlan: (plan: Plan) => void;
 }) {
@@ -20,10 +20,10 @@ export function PremiumScreen({ locale, visible, plan, onClose, onPlan }: {
   const [busy, setBusy] = useState<ProductId | null>(null);
   const [message, setMessage] = useState<{ text: string; good: boolean } | null>(null);
 
+  const [configFailed, setConfigFailed] = useState(false);
   useEffect(() => {
-    if (visible && !config) getBillingConfig().then(setConfig).catch(() => undefined);
-    if (!visible) setMessage(null);
-  }, [visible, config]);
+    getBillingConfig().then(setConfig).catch(() => setConfigFailed(true));
+  }, []);
 
   const price = (id: ProductId) => config?.products.find((item) => item.id === id);
   const open = Boolean(config?.enabled);
@@ -37,6 +37,7 @@ export function PremiumScreen({ locale, visible, plan, onClose, onPlan }: {
       if (result.outcome === "pending") setMessage({ text: p.pending, good: true });
     } catch (error) {
       const code = (error as { code?: string }).code;
+      if (code === "BILLING_NOT_CONFIGURED") setConfig((current) => current && { ...current, enabled: false });
       setMessage({ text: code === "WEB_ONLY" ? p.webOnly : code === "NOT_SIGNED_IN" ? p.signIn : code === "BILLING_NOT_CONFIGURED" ? p.notOpen : p.failed, good: false });
     } finally {
       setBusy(null);
@@ -54,14 +55,10 @@ export function PremiumScreen({ locale, visible, plan, onClose, onPlan }: {
   const save = month && year ? Math.round((1 - year.amount / (month.amount * 12)) * 100) : 0;
   const credits = (plan?.chat_credits ?? 0) + (plan?.match_credits ?? 0) > 0 ? p.credits(plan?.chat_credits ?? 0, plan?.match_credits ?? 0) : "";
 
-  return <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
-    <View style={st.backdrop}>
-      <View style={st.sheet}>
-        <View style={st.head}>
-          <Text style={st.title}>★ {p.title}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={p.close} onPress={onClose} hitSlop={12}><Text style={st.close}>✕</Text></Pressable>
-        </View>
-        <ScrollView contentContainerStyle={st.body}>
+  return <View style={st.page}>
+        <Pressable accessibilityRole="button" onPress={onBack} hitSlop={10} style={st.back}><Text style={st.backText}>← {p.close}</Text></Pressable>
+        <Text style={st.title}>★ {p.title}</Text>
+        <View style={st.body}>
           <Text style={st.sub}>{p.sub}</Text>
           {plan?.premium && plan.premium_until && <View style={st.active}><Text style={st.activeText}>✔ {p.active(dateText(plan.premium_until, locale))}</Text></View>}
           {!!credits && <Text style={st.credits}>{credits}</Text>}
@@ -102,12 +99,11 @@ export function PremiumScreen({ locale, visible, plan, onClose, onPlan }: {
             <View style={st.extraInfo}><Text style={st.extraName}>{p.chatPack(chats.chat_credits ?? 20)} · {rupees(chats.amount)}</Text><Text style={st.lineMuted}>{p.chatPackSub}</Text></View>
             {buyButton("chat_pack", p.chatPack(chats.chat_credits ?? 20), p.chatPackSub)}
           </View>}
-          {!config && <ActivityIndicator color={C.gold} style={{ marginVertical: 16 }} />}
+          {!config && !configFailed && <ActivityIndicator color={C.gold} style={{ marginVertical: 16 }} />}
+          {configFailed && <Text style={st.lineMuted}>{p.failed}</Text>}
           <Text style={st.secure}>🔒 {p.secure}</Text>
-        </ScrollView>
-      </View>
-    </View>
-  </Modal>;
+        </View>
+  </View>;
 }
 
 /** A card shown in place of a Premium section on the free plan. */
@@ -123,12 +119,11 @@ export function PremiumLock({ locale, text, onOpen }: { locale: Locale; text?: s
 }
 
 const st = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: "rgba(4,6,20,0.78)", alignItems: "center", justifyContent: "center", padding: 0 },
-  sheet: { width: "100%", maxWidth: 760, height: "100%", maxHeight: 900, backgroundColor: C.bg, borderWidth: 1, borderColor: C.line, borderRadius: 18, overflow: "hidden" },
-  head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 18, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.line, backgroundColor: C.card },
-  title: { color: C.gold, fontSize: 19, fontWeight: "800", flexShrink: 1 },
-  close: { color: C.ink, fontSize: 22, paddingHorizontal: 4 },
-  body: { padding: 18, paddingBottom: 40, gap: 14 },
+  page: { width: "100%", maxWidth: 820, alignSelf: "center", paddingBottom: 24 },
+  back: { alignSelf: "flex-start", paddingVertical: 6, paddingHorizontal: 12, borderRadius: 99, backgroundColor: C.soft, borderWidth: 1, borderColor: C.line, marginBottom: 12 },
+  backText: { color: C.ink, fontSize: 14, fontWeight: "700" },
+  title: { color: C.gold, fontSize: 26, fontWeight: "800", marginBottom: 6 },
+  body: { gap: 14 },
   sub: { color: C.body, fontSize: 15, lineHeight: 23 },
   active: { backgroundColor: "rgba(123,215,166,0.12)", borderColor: "rgba(123,215,166,0.4)", borderWidth: 1, borderRadius: 12, padding: 12 },
   activeText: { color: C.good, fontSize: 14, fontWeight: "700", lineHeight: 21 },

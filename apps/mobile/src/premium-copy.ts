@@ -17,7 +17,7 @@ export type PremiumCopy = {
 const en: PremiumCopy = {
   title: "Jyotish Premium",
   sub: "Your chart, read in full depth: more AI every day, every divisional chart and the year ahead.",
-  close: "Close",
+  close: "Back",
   freeTitle: "Free",
   free: ["Live sky, birth chart (Rasi, Navamsa, Moon)", "Planets, dashas and transits", "Panchangam, matching score, name numerology",
     "1 AI reading and 3 chat questions a day"],
@@ -51,7 +51,7 @@ const en: PremiumCopy = {
 const te: PremiumCopy = {
   title: "జ్యోతిష్ ప్రీమియం",
   sub: "మీ జాతకం పూర్తి లోతుగా: ప్రతిరోజూ ఎక్కువ AI, అన్ని వర్గ చక్రాలు, రాబోయే సంవత్సరం.",
-  close: "మూసివేయి",
+  close: "వెనక్కి",
   freeTitle: "ఉచితం",
   free: ["ప్రత్యక్ష ఆకాశం, జన్మ కుండలి (రాశి, నవాంశ, చంద్ర)", "గ్రహాలు, దశలు, గోచారం", "పంచాంగం, పొంతన స్కోరు, పేరు సంఖ్యాశాస్త్రం",
     "రోజుకు 1 AI విశ్లేషణ, 3 చాట్ ప్రశ్నలు"],
@@ -85,7 +85,7 @@ const te: PremiumCopy = {
 const ta: PremiumCopy = {
   title: "ஜோதிஷ் பிரீமியம்",
   sub: "உங்கள் ஜாதகம் முழு ஆழத்தில்: ஒவ்வொரு நாளும் அதிக AI, எல்லா வர்க்க சக்கரங்கள், வரும் ஆண்டு.",
-  close: "மூடு",
+  close: "பின் செல்",
   freeTitle: "இலவசம்",
   free: ["நேரடி வானம், ஜாதகம் (ராசி, நவாம்சம், சந்திரன்)", "கிரகங்கள், தசைகள், கோசாரம்", "பஞ்சாங்கம், பொருத்த மதிப்பெண், பெயர் எண் கணிதம்",
     "நாளுக்கு 1 AI பலன், 3 அரட்டைக் கேள்விகள்"],
