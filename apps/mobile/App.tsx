@@ -489,11 +489,11 @@ export default function App() {
   }
   const session = auth.session;
   return <MainApp key={session?.user.id ?? "guest"} initialLocale={locale} onLocaleChange={changeLocale}
-    account={(current) => session ? <AccountControl locale={current} session={session} onSignedOut={() => auth.setSession(null)} /> : null} />;
+    account={(current, compact) => session ? <AccountControl locale={current} compact={compact} session={session} onSignedOut={() => auth.setSession(null)} /> : null} />;
 }
 
 function MainApp({ initialLocale, onLocaleChange, account }: {
-  initialLocale: Locale; onLocaleChange: (locale: Locale) => void; account: (locale: Locale) => React.ReactNode;
+  initialLocale: Locale; onLocaleChange: (locale: Locale) => void; account: (locale: Locale, compact: boolean) => React.ReactNode;
 }) {
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
   const setLocale = (value: Locale) => { setLocaleState(value); onLocaleChange(value); };
@@ -571,6 +571,10 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
     link.id = "jy-fonts"; link.rel = "stylesheet";
     link.href = "https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&display=swap";
     document.head.appendChild(link);
+    // Phones: size the app to the visible screen (100dvh), so the browser's toolbar never hides the bottom bar.
+    const fit = document.createElement("style");
+    fit.textContent = "@supports (height: 100dvh) { html, body, #root { height: 100dvh; } }";
+    document.head.appendChild(fit);
   }, []);
 
   useEffect(() => {
@@ -1695,13 +1699,18 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
     ["sky", "✦", sc.dock.sky], ["chart", "ॐ", sc.dock.chart], ["horoscope", "☾", sc.dock.horoscope],
     ["panchangam", "◐", sc.dock.panchangam], ["matching", "⚭", sc.dock.matching], ["name", "#", sc.dock.name],
   ];
+  const DOCK_SHORT: Record<Locale, Partial<Record<Feature, string>>> = {
+    en: { chart: "Chart", panchangam: "Panchang" },
+    te: { chart: "జాతకం", horoscope: "ఫలాలు" },
+    ta: { horoscope: "பலன்" },
+  };
   const hovered = (state: unknown) => Boolean((state as { hovered?: boolean }).hovered);
   function renderDock(vertical: boolean) {
     if (!vertical) return <View style={s.dockBar}>
       {DOCK.map(([key, icon, label]) => <Pressable key={key} onPress={() => chooseFeature(key)} accessibilityRole="tab" accessibilityState={{ selected: feature === key }}
         style={[s.dockBarItem, feature === key && s.dockBarItemActive]}>
         <Text style={[s.dockBarIcon, feature === key && s.dockIconTextActive]}>{icon}</Text>
-        <Text numberOfLines={1} style={[s.dockBarLabel, feature === key && s.dockLabelActive]}>{label}</Text>
+        <Text numberOfLines={2} style={[s.dockBarLabel, locale !== "en" && s.dockBarLabelIndic, feature === key && s.dockLabelActive]}>{DOCK_SHORT[locale][key] ?? label}</Text>
       </Pressable>)}
     </View>;
     return <View style={s.dock}>
@@ -1799,11 +1808,14 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
             {wide ? <View>
               <Text style={s.topTitle}>{DOCK.find(([key]) => key === feature)?.[2]}</Text>
               <Text style={s.brandSub}>{t.methodText}</Text>
-            </View> : <View style={s.brandRow}>
-              <View style={s.brandMark}><Text style={s.brandGlyph}>ॐ</Text></View>
-              <Text style={s.brand}>Jyotish</Text>
+            </View> : <View style={s.phoneTopRow}>
+              <View style={s.brandRow}>
+                <View style={s.brandMark}><Text style={s.brandGlyph}>ॐ</Text></View>
+                <Text style={s.brand}>Jyotish</Text>
+              </View>
+              {account(locale, true)}
             </View>}
-            <View style={s.topControls}>
+            <View style={[s.topControls, !wide && s.topControlsPhone]}>
               <View style={s.segment}>
                 {TEXT_SCALES.map((_, index) => <Pressable key={index} accessibilityLabel={`${ui.textSize} ${index + 1}`} onPress={() => setScaleIndex(index)} style={[s.segmentItem, scaleIndex === index && s.segmentActive]}>
                   <Text style={[s.segmentText, { fontSize: 12 + index * 3 }, scaleIndex === index && s.segmentTextActive]}>A</Text>
@@ -1816,7 +1828,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
                   </Pressable>
                 ))}
               </View>
-              {account(locale)}
+              {wide && account(locale, false)}
             </View>
           </View>
 
@@ -1987,11 +1999,12 @@ const baseStyles = {
   dockLabelActive: { color: "#FFF3D6" },
   dockDivider: { height: 1, backgroundColor: "rgba(255,255,255,0.08)", marginVertical: 10, marginHorizontal: 6 },
   soonPill: { color: "#1A1240", backgroundColor: "#E8B04B", fontSize: 10, fontWeight: "800", paddingHorizontal: 7, paddingVertical: 2, borderRadius: 99, overflow: "hidden", textTransform: "uppercase", letterSpacing: 0.6 },
-  dockBar: { position: "absolute", left: 10, right: 10, bottom: 10, flexDirection: "row", justifyContent: "space-between", paddingVertical: 6, paddingHorizontal: 6, borderRadius: 22, backgroundColor: "rgba(9,11,34,0.94)", borderWidth: 1, borderColor: "rgba(232,176,75,0.28)" },
+  dockBar: { position: (Platform.OS === "web" ? "fixed" : "absolute") as "absolute", zIndex: 50, left: 10, right: 10, bottom: 10, flexDirection: "row", justifyContent: "space-between", paddingVertical: 6, paddingHorizontal: 6, borderRadius: 22, backgroundColor: "rgba(9,11,34,0.94)", borderWidth: 1, borderColor: "rgba(232,176,75,0.28)" },
   dockBarItem: { flex: 1, alignItems: "center", paddingVertical: 5, borderRadius: 14, minWidth: 0 },
   dockBarItemActive: { backgroundColor: "rgba(232,176,75,0.14)" },
   dockBarIcon: { color: "#B3A6FF", fontSize: 18, fontWeight: "700" },
-  dockBarLabel: { color: C.muted, fontSize: 10, fontWeight: "600", marginTop: 1 },
+  dockBarLabel: { color: C.muted, fontSize: 10, fontWeight: "600", marginTop: 1, textAlign: "center" },
+  dockBarLabelIndic: { fontSize: 10.5, lineHeight: 14, letterSpacing: 0 },
   chatLayer: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 },
   chatLayerAboveBar: { bottom: 78 },
   bento: { flexDirection: "row", flexWrap: "wrap", gap: 14, marginBottom: 8 },
@@ -2018,6 +2031,8 @@ const baseStyles = {
   segment: { flexDirection: "row", backgroundColor: "#1A2050", borderRadius: 22, padding: 3 },
   segmentInline: { flexDirection: "row", alignSelf: "flex-start", backgroundColor: "#1A2050", borderRadius: 22, padding: 3, marginBottom: 14 },
   segmentItem: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 19, justifyContent: "center" },
+  phoneTopRow: { width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  topControlsPhone: { width: "100%", justifyContent: "space-between", flexWrap: "nowrap" },
   segmentItemLarge: { paddingHorizontal: 20, paddingVertical: 9, borderRadius: 19 },
   segmentActive: { backgroundColor: "#3A2F8F" },
   segmentText: { color: C.muted, fontSize: 14, fontWeight: "700" },

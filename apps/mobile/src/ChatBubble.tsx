@@ -1,7 +1,7 @@
 // Floating "Ask your chart" chat. Stateless on the server; the conversation lives only in this component
 // (it is cleared when the chart changes or the page reloads).
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { postJson, type Locale } from "./api";
 import { aiErrorText, aiLeftText, aiLimitText, usedUp, type AiUsage } from "./ai-limit-copy";
 import { chatCopy } from "./chat-copy";
@@ -66,10 +66,12 @@ export function ChatBubble({ locale, scale, couple, contextKey, payload, planetN
     </Pressable>;
   }
 
+  // Phones: the chat takes the whole screen (over the bottom bar); larger screens keep the floating panel.
+  const phone = width < 600;
   const panelW = Math.min(440, width - 16);
   const panelH = Math.min(680, height - 24);
   const starters = couple ? c.startersCouple : c.starters;
-  return <View style={[st.panel, { width: panelW, height: panelH }]}>
+  return <View style={phone ? st.panelFull : [st.panel, { width: panelW, height: panelH }]}>
     <View style={st.head}>
       <Text style={[st.title, { fontSize: fs(17) }]} numberOfLines={1}>{couple ? c.titleCouple : c.title}</Text>
       {messages.length > 0 && <Pressable onPress={() => { setMessages([]); setOpenWhy({}); }} style={st.headBtn}><Text style={[st.headBtnText, { fontSize: fs(13) }]}>{c.clear}</Text></Pressable>}
@@ -122,6 +124,7 @@ const st = StyleSheet.create({
   bubble: { position: "absolute", right: 16, bottom: 16, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#3A2A9E", borderWidth: 1, borderColor: "#E8B04B", borderRadius: 30, paddingHorizontal: 18, paddingVertical: 14, shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
   bubbleIcon: { color: "#F3D9A4" },
   bubbleText: { color: "#FFFDF8", fontWeight: "700" },
+  panelFull: { position: (Platform.OS === "web" ? "fixed" : "absolute") as "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 100, backgroundColor: C.card },
   panel: { position: "absolute", right: 8, bottom: 8, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, overflow: "hidden", shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 10 },
   head: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#241A5E", paddingHorizontal: 14, paddingVertical: 12 },
   title: { flex: 1, color: "#FFFDF8", fontWeight: "700" },

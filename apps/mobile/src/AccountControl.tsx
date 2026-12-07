@@ -15,7 +15,7 @@ const COPY: Record<Locale, Copy> = {
     confirmDelete: "உங்கள் கணக்கை நீக்கவா? உங்கள் உள்நுழைவு விவரங்கள் எங்கள் சேவையகத்திலிருந்து அகற்றப்படும். இதைத் திரும்பப் பெற முடியாது." },
 };
 
-export function AccountControl({ locale, session, onSignedOut }: { locale: Locale; session: Session; onSignedOut: () => void }) {
+export function AccountControl({ locale, session, onSignedOut, compact = false }: { locale: Locale; session: Session; onSignedOut: () => void; compact?: boolean }) {
   const c = COPY[locale];
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
@@ -36,11 +36,11 @@ export function AccountControl({ locale, session, onSignedOut }: { locale: Local
   };
 
   return <View style={st.wrap}>
-    <Pressable accessibilityRole="button" accessibilityLabel={user.email} onPress={() => setOpen((v) => !v)} style={st.chip}>
+    <Pressable accessibilityRole="button" accessibilityLabel={user.email} onPress={() => setOpen((v) => !v)} style={[st.chip, compact && st.chipCompact]}>
       {user.picture && !badPicture
-        ? <Image source={{ uri: user.picture }} style={st.avatar} onError={() => setBadPicture(true)} />
-        : <View style={[st.avatar, st.avatarFallback]}><Text style={st.avatarText}>{initial}</Text></View>}
-      <Text style={st.chipName} numberOfLines={1}>{user.name || user.email}</Text>
+        ? <Image source={{ uri: user.picture }} style={[st.avatar, compact && st.avatarCompact]} onError={() => setBadPicture(true)} />
+        : <View style={[st.avatar, compact && st.avatarCompact, st.avatarFallback]}><Text style={st.avatarText}>{initial}</Text></View>}
+      {!compact && <Text style={st.chipName} numberOfLines={1}>{user.name || user.email}</Text>}
     </Pressable>
     {open && <View style={st.menu}>
       <Text style={st.menuName} numberOfLines={1}>{user.name}</Text>
@@ -56,6 +56,8 @@ const st = StyleSheet.create({
   wrap: { position: "relative", justifyContent: "center", zIndex: 20 },
   chip: { flexDirection: "row", alignItems: "center", backgroundColor: "#1A2050", borderRadius: 22, paddingVertical: 4, paddingLeft: 4, paddingRight: 12,
     maxWidth: 200, borderWidth: 1, borderColor: "#2E3670" },
+  chipCompact: { paddingRight: 4 },
+  avatarCompact: { marginRight: 0, width: 30, height: 30, borderRadius: 15 },
   avatar: { width: 26, height: 26, borderRadius: 13, marginRight: 8 },
   avatarFallback: { backgroundColor: "#7059E0", alignItems: "center", justifyContent: "center" },
   avatarText: { color: "#FFFFFF", fontWeight: "700", fontSize: 13 },
