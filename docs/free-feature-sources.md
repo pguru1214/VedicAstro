@@ -63,4 +63,4 @@ Calculators can return positions, periods, scores, and detected combinations wit
 
 ## Software license note
 
-The PyJHora upstream repository is AGPL-3.0. For a network service using this engine, review the corresponding-source and notice obligations before deploying publicly. The app's privacy promise remains: the API calculates a request in memory and does not persist birth details or user history.
+PyJHora is AGPL-3.0, so this project is AGPL-3.0 too and the app offers its source code to every user (see [third-party notices](third-party-notices.md)). The app's privacy promise remains: the API calculates a request in memory and does not persist birth details or user history.

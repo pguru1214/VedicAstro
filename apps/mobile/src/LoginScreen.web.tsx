@@ -1,5 +1,6 @@
 // Sign-in screen (web): a living orrery (zodiac wheel, 27 nakshatras, the navagrahas in orbit, Rahu and Ketu moving
 // backwards) beside a glass card with Google's own sign-in button.
+import { creditsCopy, SOURCE_URL } from "./credits";
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "./api";
 import { exchangeGoogleCredential } from "./auth";
@@ -169,6 +170,10 @@ export function LoginScreen({ locale, onLocale, status, config, onSignedIn, onRe
           <div className="jy-privacy">🔒 {c.privacy}</div>
         </div>
         <div className="jy-foot">{c.footer}</div>
+        <div className="jy-foot jy-src">
+          <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{creditsCopy(locale).source}</a>
+          <div>{creditsCopy(locale).credits}</div>
+        </div>
       </div>
     </div>
     {!!leaving && <div className="jy-welcome"><div>{c.welcome}, {leaving} ✦</div></div>}
@@ -259,6 +264,8 @@ const CSS = `
 .jy-langs button:hover:not(.active) { color: #DCD6FF; }
 .jy-privacy { text-align: center; color: #8389B3; font-size: 12px; line-height: 1.5; margin-top: 14px; }
 .jy-foot { text-align: center; color: #6F749C; font-size: 12px; letter-spacing: .08em; margin-top: 14px; animation: jyRise 1s .9s both; }
+.jy-src { letter-spacing: 0; font-size: 11px; margin-top: 8px; line-height: 1.5; max-width: 420px; margin-left: auto; margin-right: auto; }
+.jy-src a { color: #9AA0D8; }
 
 .jy-welcome { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; pointer-events: none;
   background: radial-gradient(circle, rgba(255, 220, 150, .0) 0%, rgba(7, 10, 28, .0) 60%); }

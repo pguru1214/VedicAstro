@@ -44,6 +44,7 @@ import { ashtakaReading, friendshipReading, kpReading, moreCopy, sudarshanaReadi
 import { printReport, type Block, type ReportDoc, type Section, type Tone } from "./src/report";
 import { reportCopy } from "./src/report-copy";
 import { LOGIN_COPY } from "./src/login-copy";
+import { creditsCopy, SOURCE_URL } from "./src/credits";
 import { karanaName, tithiName, untilThen, weekdayName, yogaName, type LimbEnd } from "./src/panchang-names";
 
 // Wake the free API server as soon as the page opens (even on the sign-in screen): it sleeps when idle and
@@ -1941,6 +1942,10 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
             </Pressable>}
           </View>
           <Text style={s.footer}>{t.privacyText}</Text>
+          <Pressable onPress={() => Linking.openURL(SOURCE_URL)} accessibilityRole="link">
+            <Text style={[s.footer, s.footerLink]}>{creditsCopy(locale).source}</Text>
+          </Pressable>
+          <Text style={[s.footer, s.footerCredits]}>{creditsCopy(locale).credits}</Text>
         </ScrollView>
         {!wide && renderDock(false)}
         </View>
@@ -2180,4 +2185,6 @@ const baseStyles = {
   timelineAge: { fontSize: 12, color: "#8F94BC", fontWeight: "600", marginBottom: 2 },
   timelineWhy: { fontSize: 12, color: "#8F94BC", lineHeight: 18, marginTop: 2 },
   footer: { color: "#6F749C", fontSize: 12, lineHeight: 18, textAlign: "center", marginTop: 28 },
+  footerLink: { marginTop: 8, color: "#9AA0D8", textDecorationLine: "underline" },
+  footerCredits: { marginTop: 4, fontSize: 11, marginBottom: 8 },
 } satisfies Record<string, ViewStyle & TextStyle>;

@@ -60,10 +60,14 @@ Use your computer's actual LAN IP and ensure the phone and computer can reach ea
 - Birth chart also returns `explanations` (per-planet dignity, house type, rulership, aspects, combustion, vargottama, strength) and an overview for every divisional chart from D1 to D60.
 - `POST /api/v1/horoscope/period` returns a personal monthly or yearly horoscope: dasha periods, dated transits with Gochara/Vedha and Ashtakavarga, retrograde stations, Sade Sati, Chandrashtama days, and the yearly Varshaphala chart with Muntha.
 - On this machine, `uvicorn --reload` can hang after detecting a change (the old worker never exits). If the API still shows old behaviour, stop it and start it again without `--reload`.
-- `POST /api/v1/ai/reading` (opt-in, needs `consent: true`) writes a chart, monthly or yearly reading with Google Gemini. Only computed positions are sent (no name, birth place or birth time); nothing is logged. Set `GEMINI_API_KEY` in `apps/api/.env` (see `.env.example`). On Gemini's free tier Google may use prompts to improve its products, so use a billed project before real users.
+- AI readings and chat (`/api/v1/ai/reading`, `/ai/match`, `/ai/chat`; opt-in with `consent: true`) use Claude (`ANTHROPIC_API_KEY`) with Gemini as fallback. They need Google sign-in and allow 3 readings and 3 chat questions per user per day (India time); accounts in `AI_UNLIMITED_EMAILS` are exempt. Only computed positions are sent (no name, birth place or birth time); nothing is logged.
 - The Name tab calculates Chaldean numerology on the device (no API call). The server name-reading endpoint is still disabled.
 - No submitted birth details or names are persisted. Request bodies are not logged by the application.
-- No LLM provider or paid API is configured.
+- Production runs on Render (free web service + static site) with accounts in Neon Postgres (`DATABASE_URL`); see `render.yaml`.
 
 See [the Phase 1 PRD](docs/phase-1-prd.md) and [API architecture](docs/phase-1-api-architecture.md).
-Review the calculation engine's license in [third-party notices](docs/third-party-notices.md) before distributing the application.
+## Licence
+
+This project is licensed under the **GNU AGPL-3.0-or-later** ([LICENSE](LICENSE)), because it builds on PyJHora and
+Swiss Ephemeris (both AGPL-3.0). The running app links every user to this source code. Data credits and all
+third-party licences are listed in [third-party notices](docs/third-party-notices.md).
