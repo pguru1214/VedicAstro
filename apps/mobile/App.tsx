@@ -1763,15 +1763,11 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
         <Text style={[s.dockLabel, feature === key && s.dockLabelActive]}>{label}</Text>
       </Pressable>)}
       <View style={s.dockDivider} />
-      {billingOpen ? <Pressable onPress={openPremium} accessibilityRole="button" style={(state) => [s.dockItem, hovered(state) && s.dockItemHover]}>
+      <Pressable onPress={openPremium} accessibilityRole="button" style={(state) => [s.dockItem, hovered(state) && s.dockItemHover, premiumOpen && s.dockItemActive]}>
         <View style={[s.dockIcon, s.dockIconPremium]}><Text style={[s.dockIconText, s.dockIconTextActive]}>★</Text></View>
         <Text style={[s.dockLabel, { flex: 1 }]}>{sc.dock.premium}</Text>
         {plan?.premium && <Text style={[s.soonPill, { flexShrink: 0 }]} numberOfLines={1}>✔</Text>}
-      </Pressable> : <View style={[s.dockItem, s.dockItemSoon]} accessibilityState={{ disabled: true }}>
-        <View style={[s.dockIcon, s.dockIconPremium]}><Text style={[s.dockIconText, s.dockIconTextActive]}>★</Text></View>
-        <Text style={[s.dockLabel, { flex: 1 }]}>{sc.dock.premium}</Text>
-        <Text style={[s.soonPill, { flexShrink: 0 }]} numberOfLines={1}>{sc.dock.soon}</Text>
-      </View>}
+      </Pressable>
     </View>;
   }
 
@@ -1806,11 +1802,9 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
           <Spotlight tone="teal" label={sc.cards.nameTitle} onPress={() => chooseFeature("name")}>
             {tile("name", "#", sc.cards.nameTitle, sc.cards.nameText, () => null)}
           </Spotlight>
-          {billingOpen ? <Spotlight grow={2} tone="gold" label={premiumCopy(locale).title} onPress={openPremium}>
+          <Spotlight grow={2} tone="gold" label={premiumCopy(locale).title} onPress={openPremium}>
             {tile("premium", "★", premiumCopy(locale).title, premiumCopy(locale).sub, () => null)}
-          </Spotlight> : <Spotlight grow={2} tone="gold" disabled label={sc.cards.premiumTitle}>
-            {tile("premium", "★", sc.cards.premiumTitle, sc.cards.premiumText, undefined, <Text style={s.soonPill}>{sc.dock.soon}</Text>)}
-          </Spotlight>}
+          </Spotlight>
         </View>
       </Reveal>
     </View>;
@@ -1859,9 +1853,9 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
                 <Text style={s.brand}>Jyotish</Text>
               </View>
               <View style={s.phoneTopRight}>
-                {billingOpen && <Pressable onPress={openPremium} accessibilityRole="button" accessibilityLabel={sc.dock.premium} style={s.premiumChip}>
+                <Pressable onPress={openPremium} accessibilityRole="button" accessibilityLabel={sc.dock.premium} style={s.premiumChip}>
                   <Text style={s.premiumChipText}>★{plan?.premium ? " ✔" : ""}</Text>
-                </Pressable>}
+                </Pressable>
                 {account(locale, true)}
               </View>
             </View>}
@@ -2045,7 +2039,6 @@ const baseStyles = {
   dockItem: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 14, borderWidth: 1, borderColor: "transparent" },
   dockItemHover: { backgroundColor: "rgba(255,255,255,0.04)", borderColor: "rgba(255,255,255,0.06)" },
   dockItemActive: { backgroundColor: "rgba(232,176,75,0.10)", borderColor: "rgba(232,176,75,0.38)" },
-  dockItemSoon: { opacity: 0.85 },
   dockIcon: { width: 34, height: 34, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.05)" },
   dockIconActive: { backgroundColor: "rgba(232,176,75,0.20)" },
   dockIconPremium: { backgroundColor: "rgba(232,176,75,0.12)", borderWidth: 1, borderColor: "rgba(232,176,75,0.35)" },
