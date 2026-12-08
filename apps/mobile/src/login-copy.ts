@@ -18,7 +18,7 @@ export type LoginCopy = {
 
 export const LOGIN_COPY: Record<Locale, LoginCopy> = {
   en: {
-    sanskrit: "ज्योतिष · the science of light",
+    sanskrit: "ग्रहवाणी · voice of the planets",
     tagline: "Vedic astrology, read from your own birth chart.",
     features: ["Birth chart, Navamsa and dashas", "Daily Panchangam and good timings", "Kundli matching for marriage", "Ask your chart: AI answers from your planets"],
     begin: "Begin your journey",
@@ -32,7 +32,7 @@ export const LOGIN_COPY: Record<Locale, LoginCopy> = {
     footer: "Sidereal zodiac · Lahiri ayanamsa",
   },
   te: {
-    sanskrit: "ज्योतिष · వెలుగు శాస్త్రం",
+    sanskrit: "గ్రహవాణి · గ్రహాల వాణి",
     tagline: "మీ జన్మ జాతకం ఆధారంగా వైదిక జ్యోతిష్యం.",
     features: ["జన్మ జాతకం, నవాంశ, దశలు", "రోజువారీ పంచాంగం, శుభ సమయాలు", "వివాహానికి కుండలి పొంతన", "మీ జాతకాన్ని అడగండి: మీ గ్రహాల నుండి AI సమాధానాలు"],
     begin: "మీ ప్రయాణం ప్రారంభించండి",
@@ -46,7 +46,7 @@ export const LOGIN_COPY: Record<Locale, LoginCopy> = {
     footer: "నిరయన రాశిచక్రం · లాహిరి అయనాంశ",
   },
   ta: {
-    sanskrit: "ज्योतिष · ஒளியின் அறிவியல்",
+    sanskrit: "கிரகவாணி · கிரகங்களின் குரல்",
     tagline: "உங்கள் ஜாதகத்திலிருந்தே படிக்கப்படும் வேத ஜோதிடம்.",
     features: ["ஜாதகம், நவாம்சம், தசைகள்", "தினசரி பஞ்சாங்கம், நல்ல நேரங்கள்", "திருமணப் பொருத்தம்", "உங்கள் ஜாதகத்திடம் கேளுங்கள்: உங்கள் கிரகங்களிலிருந்து AI பதில்கள்"],
     begin: "உங்கள் பயணத்தைத் தொடங்குங்கள்",

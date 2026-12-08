@@ -48,10 +48,13 @@ import { printReport, type Block, type ReportDoc, type Section, type Tone } from
 import { reportCopy } from "./src/report-copy";
 import { LOGIN_COPY } from "./src/login-copy";
 import { creditsCopy, legalLinks, SOURCE_URL } from "./src/credits";
+import { BRAND, brandMeaning } from "./src/brand";
 import { karanaName, tithiName, untilThen, weekdayName, yogaName, type LimbEnd } from "./src/panchang-names";
 
 // Wake the free API server as soon as the page opens (even on the sign-in screen): it sleeps when idle and
 // takes up to a minute to start, which otherwise lands on the first place search.
+// The browser tab shows the app name from the first moment (the screens then add its meaning in the chosen language).
+if (typeof document !== "undefined") document.title = BRAND;
 if (typeof window !== "undefined") fetch(API_BASE_URL.replace(/\/api\/v1$/, "") + "/health").catch(() => undefined);
 
 type Feature = "sky" | "chart" | "panchangam" | "matching" | "horoscope" | "name";
@@ -571,6 +574,8 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
   const s = useMemo(() => makeStyles(TEXT_SCALES[scaleIndex], indic), [scaleIndex, indic]);
 
   const t = copy[locale];
+  // Browser tab title: the name and its meaning, in the reader's language.
+  useEffect(() => { if (Platform.OS === "web") document.title = `${BRAND} · ${brandMeaning(locale)}`; }, [locale]);
   const fc = featureCopy[locale];
   const rl = resultLabels[locale];
   const ex = explanationCopy[locale];
@@ -1640,7 +1645,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
       { title: rc.ai, newPage: true, blocks: aiBlocks(aiChart) },
     ];
     return {
-      locale, kind: "chart", title: rc.chartTitle, subtitle: rc.chartSub, filename: `Jyotish-Birth-Chart-${myBirth.date}`,
+      locale, kind: "chart", title: rc.chartTitle, subtitle: rc.chartSub, filename: `${BRAND}-Birth-Chart-${myBirth.date}`,
       meta: [[rc.date, myBirth.date], [rc.time, myBirth.time], [rc.place, placeOf(myBirth)], [rl.ascendant, names.sign(chart.summary.ascendant_sign)], [rl.star, star]],
       sections, disclaimer: rc.disclaimer, generatedLabel: rc.generated, brandLine: LOGIN_COPY[locale].footer,
     };
@@ -1726,7 +1731,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
       { title: mc.ui.aiTitle, newPage: true, blocks: aiBlocks(aiResults[matchAiKey()]) },
     ];
     return {
-      locale, kind: "match", title: rc.matchTitle, subtitle: rc.matchSub, filename: `Jyotish-Kundli-Matching-${groom.date}-${bride.date}`,
+      locale, kind: "match", title: rc.matchTitle, subtitle: rc.matchSub, filename: `${BRAND}-Kundli-Matching-${groom.date}-${bride.date}`,
       meta: [[mc.ui.groom, `${groom.date} · ${groom.time} · ${placeOf(groom)}`], [mc.ui.bride, `${bride.date} · ${bride.time} · ${placeOf(bride)}`], [r.scoreLabel, `${r.total} / 36 · ${r.levelLabel}`]],
       sections, disclaimer: rc.matchDisclaimer, generatedLabel: rc.generated, brandLine: LOGIN_COPY[locale].footer,
     };
@@ -1755,7 +1760,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
     return <View style={s.dock}>
       <View style={s.dockBrandRow}>
         <View style={s.brandMark}><Text style={s.brandGlyph}>ॐ</Text></View>
-        <View><Text style={s.dockBrand}>Jyotish</Text><Text style={s.dockBrandSub}>{sc.dock.sky} · {new Date().toLocaleDateString(locale === "en" ? "en-IN" : locale === "te" ? "te-IN" : "ta-IN", { day: "numeric", month: "short" })}</Text></View>
+        <View><Text style={s.dockBrand}>{BRAND}</Text><Text style={s.dockBrandSub}>{brandMeaning(locale)}</Text></View>
       </View>
       {DOCK.map(([key, icon, label]) => <Pressable key={key} onPress={() => chooseFeature(key)} accessibilityRole="tab" accessibilityState={{ selected: feature === key }}
         style={(state) => [s.dockItem, hovered(state) && s.dockItemHover, feature === key && s.dockItemActive]}>
@@ -1854,7 +1859,7 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
             </View> : <View style={s.phoneTopRow}>
               <View style={s.brandRow}>
                 <View style={s.brandMark}><Text style={s.brandGlyph}>ॐ</Text></View>
-                <Text style={s.brand}>Jyotish</Text>
+                <Text style={s.brand}>{BRAND}</Text>
               </View>
               <View style={s.phoneTopRight}>
                 <Pressable onPress={openPremium} accessibilityRole="button" accessibilityLabel={sc.dock.premium} style={s.premiumChip}>

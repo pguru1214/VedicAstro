@@ -15,7 +15,7 @@ export type PremiumCopy = {
 };
 
 const en: PremiumCopy = {
-  title: "Jyotish Premium",
+  title: "Grahavani Premium",
   sub: "Your chart, read in full depth: more AI every day, every divisional chart and the year ahead.",
   close: "Back",
   freeTitle: "Free",
@@ -49,7 +49,7 @@ const en: PremiumCopy = {
 };
 
 const te: PremiumCopy = {
-  title: "జ్యోతిష్ ప్రీమియం",
+  title: "గ్రహవాణి ప్రీమియం",
   sub: "మీ జాతకం పూర్తి లోతుగా: ప్రతిరోజూ ఎక్కువ AI, అన్ని వర్గ చక్రాలు, రాబోయే సంవత్సరం.",
   close: "వెనక్కి",
   freeTitle: "ఉచితం",
@@ -83,7 +83,7 @@ const te: PremiumCopy = {
 };
 
 const ta: PremiumCopy = {
-  title: "ஜோதிஷ் பிரீமியம்",
+  title: "கிரகவாணி பிரீமியம்",
   sub: "உங்கள் ஜாதகம் முழு ஆழத்தில்: ஒவ்வொரு நாளும் அதிக AI, எல்லா வர்க்க சக்கரங்கள், வரும் ஆண்டு.",
   close: "பின் செல்",
   freeTitle: "இலவசம்",

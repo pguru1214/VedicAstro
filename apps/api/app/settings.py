@@ -7,7 +7,7 @@ API_DIR = Path(__file__).resolve().parents[1]
 
 class Settings(BaseSettings):
     app_env: str = "development"
-    app_name: str = "Vedic Jyotish API"
+    app_name: str = "Grahavani API"
     web_origins: list[str] = [
         "http://localhost:8081",
         "http://localhost:19006",

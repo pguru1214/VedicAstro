@@ -85,7 +85,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title=settings.app_name,
     version="0.1.0",
-    summary="Stateless API foundation for the Vedic Jyotish app.",
+    summary="API for Grahavani, a Vedic astrology app.",
     lifespan=lifespan,
 )
 

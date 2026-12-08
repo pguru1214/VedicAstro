@@ -113,14 +113,14 @@ table.kv th { width: 42%; color: #5D6280; font-weight: 600; }
 
 export function reportHtml(doc: ReportDoc): string {
   const generated = new Date().toLocaleDateString(doc.locale === "te" ? "te-IN" : doc.locale === "ta" ? "ta-IN" : "en-IN", { day: "numeric", month: "long", year: "numeric" });
-  const cover = `<div class="cover">${ORNAMENT}<div class="brand">JYOTISH</div><div class="brand-sub">${esc(doc.brandLine)}</div>
+  const cover = `<div class="cover">${ORNAMENT}<div class="brand">GRAHAVANI</div><div class="brand-sub">${esc(doc.brandLine)}</div>
     <h1>${esc(doc.title)}</h1><div class="subtitle">${esc(doc.subtitle)}</div>
     <table>${doc.meta.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table>
     <div class="gen">${esc(doc.generatedLabel)}: ${esc(generated)}</div></div>`;
   const sections = doc.sections.filter((s) => s.blocks.length).map((s) =>
     `<div class="sec${s.newPage ? " np" : ""}"><h2>${esc(s.title)}</h2>${s.intro ? `<div class="intro">${esc(s.intro)}</div>` : ""}${s.blocks.map(blockHtml).join("")}</div>`).join("");
   return `<!DOCTYPE html><html lang="${doc.locale}"><head><meta charset="utf-8"><title>${esc(doc.filename)}</title><style>${CSS}</style></head>
-<body>${cover}${sections}<div class="disclaimer">${esc(doc.disclaimer)}</div><div class="foot">Jyotish · ${esc(doc.brandLine)}</div></body></html>`;
+<body>${cover}${sections}<div class="disclaimer">${esc(doc.disclaimer)}</div><div class="foot">Grahavani · ${esc(doc.brandLine)}</div></body></html>`;
 }
 
 /** Open the print window for a report (web only). The PDF file name comes from the document title. */

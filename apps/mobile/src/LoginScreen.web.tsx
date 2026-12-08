@@ -1,6 +1,7 @@
 // Sign-in screen (web): a living orrery (zodiac wheel, 27 nakshatras, the navagrahas in orbit, Rahu and Ketu moving
 // backwards) beside a glass card with Google's own sign-in button.
 import { creditsCopy, legalLinks, SOURCE_URL } from "./credits";
+import { BRAND, brandMeaning } from "./brand";
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { Locale } from "./api";
 import { exchangeGoogleCredential } from "./auth";
@@ -107,6 +108,7 @@ function Orrery() {
 }
 
 export function LoginScreen({ locale, onLocale, status, config, onSignedIn, onRetry }: LoginProps) {
+  useEffect(() => { document.title = `${BRAND} · ${brandMeaning(locale)}`; }, [locale]);
   const c = LOGIN_COPY[locale];
   const buttonRef = useRef<HTMLDivElement>(null);
   const onSignedInRef = useRef(onSignedIn);
@@ -140,7 +142,7 @@ export function LoginScreen({ locale, onLocale, status, config, onSignedIn, onRe
       <div className="jy-column">
         <div className="jy-card">
           <div className="jy-emblem"><div className="jy-emblem-ring" /><div className="jy-emblem-core">ॐ</div></div>
-          <h1 className="jy-title">Jyotish</h1>
+          <h1 className="jy-title">Grahavani</h1>
           <div className="jy-sanskrit">{c.sanskrit}</div>
           <p className="jy-tag">{c.tagline}</p>
 

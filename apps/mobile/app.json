@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Vedic Jyotish",
+    "name": "Grahavani",
     "slug": "vedic-jyotish",
     "scheme": "vedicjyotish",
     "version": "0.1.0",
@@ -15,7 +15,7 @@
     },
     "web": {
       "bundler": "metro",
-      "name": "Vedic Jyotish"
+      "name": "Grahavani"
     }
   }
 }
