@@ -8,6 +8,10 @@ import { premiumCopy } from "./premium-copy";
 
 const C = { bg: "#0B0F2E", card: "#10153A", line: "#2A3266", ink: "#F4EFE2", body: "#C8CAE3", muted: "#8F94BC", gold: "#E8B04B", violet: "#7059E0", soft: "#171D47", good: "#7BD7A6", care: "#F2A65A" };
 
+/** Puts the server's daily AI limits into a plan line ("{r}" readings, "{c}" chat questions). */
+const fill = (line: string, limits?: { reading: number; chat: number }) =>
+  line.replace("{r}", limits ? String(limits.reading) : "…").replace("{c}", limits ? String(limits.chat) : "…");
+
 const dateText = (iso: string, locale: Locale) =>
   new Date(iso).toLocaleDateString(locale === "en" ? "en-IN" : locale === "te" ? "te-IN" : "ta-IN", { day: "numeric", month: "long", year: "numeric" });
 
@@ -71,12 +75,12 @@ export function PremiumPage({ locale, plan, onBack, onPlan }: {
           <View style={st.columns}>
             <View style={st.column}>
               <Text style={st.colTitle}>{p.freeTitle}</Text>
-              {p.free.map((line) => <Text key={line} style={st.line}>• {line}</Text>)}
+              {p.free.map((line) => <Text key={line} style={st.line}>• {fill(line, config?.limits?.free)}</Text>)}
             </View>
             <View style={[st.column, st.columnPremium]}>
               <Text style={[st.colTitle, { color: C.gold }]}>★ {p.premiumTitle}</Text>
               <Text style={st.lineMuted}>{p.freeTitle} +</Text>
-              {p.premium.map((line) => <Text key={line} style={st.line}>✦ {line}</Text>)}
+              {p.premium.map((line) => <Text key={line} style={st.line}>✦ {fill(line, config?.limits?.premium)}</Text>)}
             </View>
           </View>
 

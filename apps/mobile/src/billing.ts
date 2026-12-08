@@ -5,7 +5,8 @@ import { getJson, postJson } from "./api";
 
 export type ProductId = "premium_month" | "premium_year" | "match_report" | "chat_pack";
 export type Product = { id: ProductId; amount: number; premium_days?: number | null; chat_credits?: number | null; match_credits?: number | null };
-export type BillingConfig = { enabled: boolean; key_id: string | null; currency: string; products: Product[] };
+export type Limits = { reading: number; chat: number };
+export type BillingConfig = { enabled: boolean; key_id: string | null; currency: string; products: Product[]; limits?: { free: Limits; premium: Limits } };
 export type Plan = {
   premium: boolean; premium_until: string | null; chat_credits: number; match_credits: number;
   unlimited?: boolean; billing?: boolean; match_report?: boolean;

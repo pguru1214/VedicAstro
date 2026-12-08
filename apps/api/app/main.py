@@ -56,7 +56,7 @@ from app.schemas import (
 )
 from app.billing import (BillingError, BillingNotConfigured, billing_enabled, create_order, entitlements, warm_up as warm_billing,
                          handle_webhook, public_products, verify_checkout)
-from app.quota import Grant, NeedsPremium, is_unlimited, refund, reserve, usage
+from app.quota import Grant, NeedsPremium, is_unlimited, limit_for, refund, reserve, usage
 from app.settings import settings
 
 PLACE_SEARCH_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="place-search")
@@ -546,7 +546,9 @@ async def billing_config():
     if billing_enabled():
         threading.Thread(target=warm_billing, daemon=True).start()
     return {"enabled": billing_enabled(), "key_id": settings.razorpay_key_id or None, "currency": "INR",
-            "products": public_products()}
+            "products": public_products(),
+            "limits": {"free": {"reading": limit_for("reading"), "chat": limit_for("chat")},
+                       "premium": {"reading": limit_for("reading", True), "chat": limit_for("chat", True)}}}
 
 
 @app.get("/api/v1/billing/me", tags=["Payments"])
