@@ -1,4 +1,5 @@
-// Licence notice and data credits shown in the app footer and on the sign-in page.
+// The small "Source code" link (required by the AGPL-3.0 licence) and the policy links.
+// The full data credits (GeoNames, OpenStreetMap, Swiss Ephemeris, PyJHora) are on the Terms page, section 9.
 // The app is AGPL-3.0 (it builds on PyJHora and Swiss Ephemeris), so every user is offered the source code.
 import type { Locale } from "./api";
 
@@ -12,9 +13,9 @@ const LEGAL: Record<Locale, [string, string][]> = {
 export const legalLinks = (locale: Locale) => LEGAL[locale].map(([url, label]) => ({ url, label }));
 
 const LABELS: Record<Locale, { source: string; credits: string }> = {
-  en: { source: "Open source (AGPL-3.0) · Source code", credits: "Built with" },
-  te: { source: "ఓపెన్ సోర్స్ (AGPL-3.0) · సోర్స్ కోడ్", credits: "ఉపయోగించినవి" },
-  ta: { source: "திறந்த மூலம் (AGPL-3.0) · மூலக் குறியீடு", credits: "பயன்படுத்தியவை" },
+  en: { source: "Source code", credits: "Built with" },
+  te: { source: "సోర్స్ కోడ్", credits: "ఉపయోగించినవి" },
+  ta: { source: "மூலக் குறியீடு", credits: "பயன்படுத்தியவை" },
 };
 
 // Names stay in English: they are product and licence names.

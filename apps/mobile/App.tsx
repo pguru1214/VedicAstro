@@ -1768,6 +1768,10 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
         <Text style={[s.dockLabel, { flex: 1 }]}>{sc.dock.premium}</Text>
         {plan?.premium && <Text style={[s.soonPill, { flexShrink: 0 }]} numberOfLines={1}>✔</Text>}
       </Pressable>
+      <View style={{ flex: 1 }} />
+      <Pressable onPress={() => Linking.openURL(SOURCE_URL)} accessibilityRole="link" style={s.dockSource}>
+        <Text style={s.dockSourceText}>{creditsCopy(locale).source} · AGPL-3.0</Text>
+      </Pressable>
     </View>;
   }
 
@@ -2007,11 +2011,10 @@ function MainApp({ initialLocale, onLocaleChange, account }: {
             {legalLinks(locale).map((link) => <Pressable key={link.url} onPress={() => Linking.openURL(link.url)} accessibilityRole="link">
               <Text style={[s.footer, s.footerLink]}>{link.label}</Text>
             </Pressable>)}
+            {!wide && <Pressable onPress={() => Linking.openURL(SOURCE_URL)} accessibilityRole="link">
+              <Text style={[s.footer, s.footerLink]}>{creditsCopy(locale).source}</Text>
+            </Pressable>}
           </View>
-          <Pressable onPress={() => Linking.openURL(SOURCE_URL)} accessibilityRole="link">
-            <Text style={[s.footer, s.footerLink]}>{creditsCopy(locale).source}</Text>
-          </Pressable>
-          <Text style={[s.footer, s.footerCredits]}>{creditsCopy(locale).credits}</Text>
         </ScrollView>
         {!wide && renderDock(false)}
         </View>
@@ -2051,6 +2054,8 @@ const baseStyles = {
   dockIconTextActive: { color: "#F7D58A" },
   dockLabel: { color: C.body, fontSize: 15, fontWeight: "600", flexShrink: 1 },
   dockLabelActive: { color: "#FFF3D6" },
+  dockSource: { paddingHorizontal: 8, paddingVertical: 4 },
+  dockSourceText: { color: "#4E5380", fontSize: 10.5 },
   dockDivider: { height: 1, backgroundColor: "rgba(255,255,255,0.08)", marginVertical: 10, marginHorizontal: 6 },
   soonPill: { color: "#1A1240", backgroundColor: "#E8B04B", fontSize: 10, fontWeight: "800", paddingHorizontal: 7, paddingVertical: 2, borderRadius: 99, overflow: "hidden", textTransform: "uppercase", letterSpacing: 0.6 },
   dockBar: { position: (Platform.OS === "web" ? "fixed" : "absolute") as "absolute", zIndex: 50, left: 6, right: 6, bottom: 8, flexDirection: "row", justifyContent: "space-between", paddingVertical: 6, paddingHorizontal: 3, borderRadius: 22, backgroundColor: "rgba(9,11,34,0.94)", borderWidth: 1, borderColor: "rgba(232,176,75,0.28)" },

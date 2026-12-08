@@ -173,7 +173,6 @@ export function LoginScreen({ locale, onLocale, status, config, onSignedIn, onRe
         <div className="jy-foot jy-src">
           {legalLinks(locale).map((link) => <Fragment key={link.url}><a href={link.url}>{link.label}</a>{" · "}</Fragment>)}
           <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{creditsCopy(locale).source}</a>
-          <div>{creditsCopy(locale).credits}</div>
         </div>
       </div>
     </div>
