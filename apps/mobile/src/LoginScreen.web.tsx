@@ -1,7 +1,7 @@
 // Sign-in screen (web): a living orrery (zodiac wheel, 27 nakshatras, the navagrahas in orbit, Rahu and Ketu moving
 // backwards) beside a glass card with Google's own sign-in button.
-import { creditsCopy, SOURCE_URL } from "./credits";
-import { useEffect, useRef, useState } from "react";
+import { creditsCopy, legalLinks, SOURCE_URL } from "./credits";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { Locale } from "./api";
 import { exchangeGoogleCredential } from "./auth";
 import { CosmicBackdrop } from "./CosmicBackdrop";
@@ -171,6 +171,7 @@ export function LoginScreen({ locale, onLocale, status, config, onSignedIn, onRe
         </div>
         <div className="jy-foot">{c.footer}</div>
         <div className="jy-foot jy-src">
+          {legalLinks(locale).map((link) => <Fragment key={link.url}><a href={link.url}>{link.label}</a>{" · "}</Fragment>)}
           <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{creditsCopy(locale).source}</a>
           <div>{creditsCopy(locale).credits}</div>
         </div>

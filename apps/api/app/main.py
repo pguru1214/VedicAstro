@@ -54,7 +54,7 @@ from app.schemas import (
     PanchangamRequest,
     PlaceSearchRequest,
 )
-from app.billing import (BillingError, BillingNotConfigured, billing_enabled, create_order, entitlements,
+from app.billing import (BillingError, BillingNotConfigured, billing_enabled, create_order, entitlements, warm_up as warm_billing,
                          handle_webhook, public_products, verify_checkout)
 from app.quota import Grant, NeedsPremium, is_unlimited, refund, reserve, usage
 from app.settings import settings
@@ -541,7 +541,10 @@ class VerifyRequest(BaseModel):
 
 @app.get("/api/v1/billing/config", tags=["Payments"])
 async def billing_config():
-    """Whether payments are on, the public Razorpay key and the prices (in paise). Prices are set on the server."""
+    """Whether payments are on, the public Razorpay key and the prices (in paise). Prices are set on the server.
+    The Premium page asks for this first, so the Razorpay connection is opened now, ready for a purchase."""
+    if billing_enabled():
+        threading.Thread(target=warm_billing, daemon=True).start()
     return {"enabled": billing_enabled(), "key_id": settings.razorpay_key_id or None, "currency": "INR",
             "products": public_products()}
 

@@ -46,5 +46,17 @@ services:
         value: https://vedic-jyotish-api-bfid.onrender.com/api/v1
     routes:
       - type: rewrite
+        source: /privacy
+        destination: /privacy.html
+      - type: rewrite
+        source: /terms
+        destination: /terms.html
+      - type: rewrite
+        source: /refunds
+        destination: /refunds.html
+      - type: rewrite
+        source: /contact
+        destination: /contact.html
+      - type: rewrite
         source: /*
         destination: /index.html

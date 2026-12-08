@@ -14,8 +14,8 @@ import base64
 import hashlib
 import hmac
 import json
-import urllib.error
-import urllib.request
+import http.client
+import threading
 from datetime import datetime, timedelta, timezone
 
 from app.db import connect, now_iso
@@ -97,24 +97,53 @@ def _grant(conn, user_id: int, product: str) -> None:
 
 
 # ---------- Razorpay ----------
+# One kept-open HTTPS connection: a fresh secure connection costs about half a second on every call.
+_conn: http.client.HTTPSConnection | None = None
+_conn_lock = threading.Lock()
+
+
+def _send(method: str, path: str, body: bytes | None, headers: dict) -> tuple[int, bytes]:
+    global _conn
+    with _conn_lock:
+        for attempt in (1, 2):  # the kept connection may have been closed by Razorpay; then open a new one once
+            if _conn is None:
+                _conn = http.client.HTTPSConnection("api.razorpay.com", timeout=20)
+            try:
+                _conn.request(method, f"/v1{path}", body=body, headers=headers)
+                response = _conn.getresponse()
+                return response.status, response.read()
+            except (http.client.HTTPException, OSError):
+                _conn.close()
+                _conn = None
+                if attempt == 2:
+                    raise
+    raise OSError("unreachable")
+
+
 def _razorpay(method: str, path: str, body: dict | None = None) -> dict:
     token = base64.b64encode(f"{settings.razorpay_key_id}:{settings.razorpay_key_secret}".encode()).decode()
-    request = urllib.request.Request(
-        f"https://api.razorpay.com/v1{path}", method=method,
-        data=json.dumps(body).encode() if body is not None else None,
-        headers={"Authorization": f"Basic {token}", "Content-Type": "application/json"})
+    headers = {"Authorization": f"Basic {token}", "Content-Type": "application/json", "Connection": "keep-alive"}
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
-            return json.loads(response.read().decode())
-    except urllib.error.HTTPError as error:
+        status, raw = _send(method, path, json.dumps(body).encode() if body is not None else None, headers)
+    except (http.client.HTTPException, OSError):
+        raise BillingError() from None
+    if status >= 400:
         try:  # Razorpay's own reason (e.g. "Authentication failed"); no payment details are logged
-            reason = json.loads(error.read().decode()).get("error", {}).get("description", "")
+            reason = json.loads(raw.decode()).get("error", {}).get("description", "")
         except Exception:
             reason = ""
-        print(f"Razorpay returned HTTP {error.code} for {method} {path.split('/')[1]}: {reason}", flush=True)
-        raise BillingError() from None
-    except (urllib.error.URLError, TimeoutError):
-        raise BillingError() from None
+        print(f"Razorpay returned HTTP {status} for {method} {path.split('/')[1].split('?')[0]}: {reason}", flush=True)
+        raise BillingError()
+    return json.loads(raw.decode())
+
+
+def warm_up() -> None:
+    """Open the Razorpay connection ahead of a purchase (called when the Premium page loads)."""
+    if billing_enabled():
+        try:
+            _razorpay("GET", "/orders?count=1")
+        except BillingError:
+            pass
 
 
 def create_order(user_id: int, product: str) -> dict:

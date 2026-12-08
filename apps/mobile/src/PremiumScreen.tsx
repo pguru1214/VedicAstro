@@ -1,8 +1,9 @@
 // The Premium page (plans and one-time purchases) and the small "part of Premium" lock card.
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { legalLinks } from "./credits";
 import type { Locale } from "./api";
-import { buy, getBillingConfig, rupees, type BillingConfig, type Plan, type ProductId } from "./billing";
+import { buy, getBillingConfig, loadCheckout, rupees, type BillingConfig, type Plan, type ProductId } from "./billing";
 import { premiumCopy } from "./premium-copy";
 
 const C = { bg: "#0B0F2E", card: "#10153A", line: "#2A3266", ink: "#F4EFE2", body: "#C8CAE3", muted: "#8F94BC", gold: "#E8B04B", violet: "#7059E0", soft: "#171D47", good: "#7BD7A6", care: "#F2A65A" };
@@ -22,7 +23,10 @@ export function PremiumPage({ locale, plan, onBack, onPlan }: {
 
   const [configFailed, setConfigFailed] = useState(false);
   useEffect(() => {
-    getBillingConfig().then(setConfig).catch(() => setConfigFailed(true));
+    getBillingConfig().then((next) => {
+      setConfig(next);
+      if (next.enabled) loadCheckout().catch(() => undefined); // ready before Buy is pressed
+    }).catch(() => setConfigFailed(true));
   }, []);
 
   const price = (id: ProductId) => config?.products.find((item) => item.id === id);
@@ -78,15 +82,16 @@ export function PremiumPage({ locale, plan, onBack, onPlan }: {
 
           <View style={st.plans}>
             {year && <View style={[st.plan, st.planBest]}>
-              {save > 0 && <Text style={st.save}>{p.yearSave.replace(/\d+%/, `${save}%`)}</Text>}
+              <View style={st.saveRow}>{save > 0 && <Text style={st.save}>{p.yearSave.replace(/\d+%/, `${save}%`)}</Text>}</View>
               <Text style={st.planName}>{p.year}</Text>
               <Text style={st.price}>{rupees(year.amount)}<Text style={st.per}> {p.perYear}</Text></Text>
-              {buyButton("premium_year", p.year, p.premiumTitle, true)}
+              <View style={st.planBuy}>{buyButton("premium_year", p.year, p.premiumTitle, true)}</View>
             </View>}
             {month && <View style={st.plan}>
+              <View style={st.saveRow} />
               <Text style={st.planName}>{p.month}</Text>
               <Text style={st.price}>{rupees(month.amount)}<Text style={st.per}> {p.perMonth}</Text></Text>
-              {buyButton("premium_month", p.month, p.premiumTitle)}
+              <View style={st.planBuy}>{buyButton("premium_month", p.month, p.premiumTitle)}</View>
             </View>}
           </View>
 
@@ -102,6 +107,11 @@ export function PremiumPage({ locale, plan, onBack, onPlan }: {
           {!config && !configFailed && <ActivityIndicator color={C.gold} style={{ marginVertical: 16 }} />}
           {configFailed && <Text style={st.lineMuted}>{p.failed}</Text>}
           <Text style={st.secure}>🔒 {p.secure}</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 14 }}>
+            {legalLinks(locale).map((link) => <Pressable key={link.url} accessibilityRole="link" onPress={() => Linking.openURL(link.url)}>
+              <Text style={[st.secure, { textDecorationLine: "underline" }]}>{link.label}</Text>
+            </Pressable>)}
+          </View>
         </View>
   </View>;
 }
@@ -141,6 +151,8 @@ const st = StyleSheet.create({
   plans: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   plan: { flexGrow: 1, flexShrink: 1, flexBasis: 220, minWidth: 0, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 14, padding: 16, gap: 8 },
   planBest: { borderColor: C.gold, borderWidth: 1.5 },
+  saveRow: { height: 22, justifyContent: "center", alignItems: "flex-start" },
+  planBuy: { marginTop: "auto", paddingTop: 4 },
   save: { alignSelf: "flex-start", color: "#1A1240", backgroundColor: C.gold, fontSize: 11, fontWeight: "800", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99, overflow: "hidden" },
   planName: { color: C.ink, fontSize: 15, fontWeight: "700" },
   price: { color: C.ink, fontSize: 28, fontWeight: "800" },
